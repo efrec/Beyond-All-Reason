@@ -23,17 +23,17 @@ describe("mission_api.seismic_contacts", function()
 	---@type integer[]
 	local undetected
 	---@type integer[]
-	local lostByAllyTeams
+	local contactAllyTeams
 	---@type integer
 	local nextUnitID
 
 	-- Each contact is global to the module rather than per-trigger, and the spec helper caches includes.
 	-- So each test drains any possible score (even under ludicrous configs) from any test before itself.
 	before_each(function()
-		undetected, lostByAllyTeams = {}, {}
+		undetected, contactAllyTeams = {}, {}
 		nextUnitID = 1000
 		for _ = 1, LONGEST_RUN do
-			SeismicContacts.UpdateContacts(undetected, lostByAllyTeams)
+			SeismicContacts.UpdateContacts(undetected, contactAllyTeams)
 		end
 	end)
 
@@ -49,7 +49,7 @@ describe("mission_api.seismic_contacts", function()
 		for _, unitID in ipairs(pingedUnitIDs or {}) do
 			SeismicContacts.RecordPing(allyTeamID or ALLY, unitID)
 		end
-		return SeismicContacts.UpdateContacts(undetected, lostByAllyTeams)
+		return SeismicContacts.UpdateContacts(undetected, contactAllyTeams)
 	end
 
 	local function silence(intervals)
@@ -281,7 +281,7 @@ describe("mission_api.seismic_contacts", function()
 				end
 			end
 			assert.are.same({ unitID }, undetected)
-			assert.are.same({ OTHER_ALLY }, lostByAllyTeams)
+			assert.are.same({ OTHER_ALLY }, contactAllyTeams)
 		end)
 	end)
 end)

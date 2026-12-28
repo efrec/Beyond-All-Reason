@@ -70,7 +70,7 @@ local buildFrameOwners = {}
 local constructionStarts = {}
 local detections = {}
 local detectionCount = 0
-local undetectedUnits, lostByAllyTeams = {}, {}
+local undetectedUnits, contactAllyTeams = {}, {}
 local capturedUnits = {}
 
 local pendingConditions = {}
@@ -508,9 +508,9 @@ function gadget:GameFrame(frameNumber)
 	end
 
 	if frameNumber % seismicIntervalFrames == 0 then
-		local n = seismicContacts.UpdateContacts(undetectedUnits, lostByAllyTeams)
+		local n = seismicContacts.UpdateContacts(undetectedUnits, contactAllyTeams)
 		for i = 1, n do
-			markDetectionDirty(undetectedUnits[i], lostByAllyTeams[i])
+			markDetectionDirty(undetectedUnits[i], contactAllyTeams[i])
 		end
 	end
 end
