@@ -4,11 +4,13 @@
 --- A metric depends on no single event, so its trigger meets a prerequisite for every event.
 ---
 
+local ConditionKinds = VFS.Include("luarules/mission_api/condition_kinds.lua")
 local scheduler = GG["MissionAPI"].Modules.Scheduler
 
 local MAX_TESTED_EVENT_SETS = 1000
 
 local triggers ---@type table<string, table>
+local conditionKinds ---@type table<string, string>
 local isTriggerActiveInStage ---@type fun(trigger: table): boolean
 local isMetricSatisfied ---@type fun(condition: table, value: number): boolean
 local isOccurrenceRetried ---@type fun(condition: table, occurrence: table): boolean
@@ -16,13 +18,14 @@ local canEventsMeetPrerequisites ---@type fun(trigger: table, matching: EventMat
 
 local function init(dependencies)
 	triggers = dependencies.triggers
+	conditionKinds = dependencies.conditionKinds
 	isTriggerActiveInStage = dependencies.isTriggerActiveInStage
 	isMetricSatisfied = dependencies.isMetricSatisfied
 	isOccurrenceRetried = dependencies.isOccurrenceRetried
 end
 
 local function isMetric(trigger)
-	return trigger.condition.lastValue ~= nil
+	return conditionKinds[trigger.condition.type] == ConditionKinds.Metric
 end
 
 local function getUnmetPrerequisites(trigger)

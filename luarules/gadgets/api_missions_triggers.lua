@@ -882,6 +882,7 @@ function gadget:Initialize()
 	prerequisites = VFS.Include("luarules/mission_api/prerequisites.lua")
 	prerequisites.Init({
 		triggers = triggers,
+		conditionKinds = GG["MissionAPI"].ConditionDefinitions.Kinds,
 		isTriggerActiveInStage = isTriggerActiveInStage,
 		isMetricSatisfied = isMetricSatisfied,
 		isOccurrenceRetried = isOccurrenceRetried,
