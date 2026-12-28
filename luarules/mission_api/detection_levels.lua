@@ -187,7 +187,7 @@ end
 ---@param fireOnDetection boolean true := rising, false := falling
 ---@param matchesUnit fun(parameters, context, unitID, unitDefID): boolean
 local function newDetectionUpdate(fireOnDetection, matchesUnit)
-	---@param changedAllyTeamsByUnit table<UnitID, table<AllyTeamID, true>>
+	---@param changedAllyTeamsByUnit table<UnitID, table<AllyTeamID, true?>?>
 	return function(condition, context, changedAllyTeamsByUnit)
 		local parameters = condition.parameters
 		local sensorAllyTeam = parameters.sensorAllianceName
