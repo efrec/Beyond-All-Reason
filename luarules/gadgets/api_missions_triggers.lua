@@ -143,7 +143,7 @@ end
 local function tryActivate(condition)
 	local trigger = condition.trigger
 	if isTallied(condition) then
-		condition.checkedOccurrences = math.min(condition.checkedOccurrences + 1, condition.occurrenceCount)
+		condition.triedOccurrenceCount = math.min(condition.triedOccurrenceCount + 1, condition.occurrenceCount)
 	end
 
 	if not isTriggerValid(trigger) then
@@ -152,7 +152,7 @@ local function tryActivate(condition)
 
 	if isTallied(condition) and condition.occurrenceCount < (trigger.repeatCount + 1) * condition.count then
 		if trigger.onProgress then
-			trigger.onProgress(condition.checkedOccurrences)
+			trigger.onProgress(condition.triedOccurrenceCount)
 		end
 		return false
 	end

@@ -93,7 +93,7 @@ local function processRawTriggers(rawTriggers)
 			-- - `occurrenceCount` tallies event conditions towards their `count`
 			-- - `metricSatisfied` is the activation edge for metric conditions
 			occurrenceCount = 0,
-			checkedOccurrences = 0,
+			triedOccurrenceCount = 0,
 			metricSatisfied = false,
 		}
 
