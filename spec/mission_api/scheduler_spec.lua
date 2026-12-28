@@ -140,6 +140,24 @@ describe("mission_api.scheduler", function()
 			assert.are.same({ "a", "b", "e", "f", "c", "d" }, ran)
 		end)
 
+		it("makes the calls that one call defers in the same order, whatever their names", function()
+			local ran = {}
+			local function deferCall(groupKey)
+				scheduler.Defer(groupKey, function()
+					ran[#ran + 1] = groupKey
+				end)
+			end
+			scheduler.HandleEvent(scheduler.Defer, "first", function()
+				deferCall("e")
+				deferCall("d")
+				scheduler.HandleEvent(deferCall, "c")
+				deferCall("b")
+				scheduler.HandleEvent(deferCall, "a")
+			end)
+
+			assert.are.same({ "e", "d", "c", "b", "a" }, ran)
+		end)
+
 		it("runs a round's triggers before its other groups, whatever their names and events", function()
 			local ran = {}
 			local function deferBoth(suffix)
@@ -592,7 +610,7 @@ describe("mission_api.scheduler", function()
 				scheduler.DeferActivation(readEvents, run, "c")
 			end, "b")
 
-			assert.are.same({ "a with 1 of a", "b with 1 of a", "a with 1 of a", "c with 1 of a" }, evaluated)
+			assert.are.same({ "a with 1 of a", "b with 1 of a", "c with 1 of a", "a with 1 of a" }, evaluated)
 		end)
 
 		it("read a cache that lasts for the round", function()

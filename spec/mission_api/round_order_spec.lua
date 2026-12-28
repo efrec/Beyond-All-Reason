@@ -754,6 +754,32 @@ describe("mission_api triggers in one round", function()
 			})
 		end)
 
+		it("run the onCompleted triggers of two objectives in the order that one trigger completes them", function()
+			for lastCompleted, actionIDs in pairs({
+				build = { "completeDefend", "completeBuild" },
+				defend = { "completeBuild", "completeDefend" },
+			}) do
+				assertResultInEveryOrder({
+					variables = { lastCompleted = "" },
+					objectives = {
+						build = objective({ onCompleted = "buildCompleted" }),
+						defend = objective({ onCompleted = "defendCompleted" }),
+					},
+					triggers = {
+						completer = onStart(actionIDs),
+						buildCompleted = onEvent({ "writeBuild" }),
+						defendCompleted = onEvent({ "writeDefend" }),
+					},
+					actions = {
+						completeBuild = action("CompleteObjective", { objectiveID = "build" }),
+						completeDefend = action("CompleteObjective", { objectiveID = "defend" }),
+						writeBuild = action("WriteVariable", { key = "lastCompleted", value = "build" }),
+						writeDefend = action("WriteVariable", { key = "lastCompleted", value = "defend" }),
+					},
+				}, { variables = { lastCompleted = lastCompleted } })
+			end
+		end)
+
 		it("report an objective's activation when the same trigger ends the objective", function()
 			for _, outcome in ipairs({ "Complete", "Fail" }) do
 				assertResultInEveryOrder({

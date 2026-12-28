@@ -9,9 +9,7 @@
 ---
 --- Every round runs its triggers before its other groups of calls.
 --- The first round runs its groups in the order of their names, whatever order the events arrive in.
---- Later rounds run them in the order of the outermost events that deferred their calls, and in the order of their
---- names for one outermost event. A call deferred outside of `HandleEvent` is made between the calls of the outermost
---- events before and after it.
+--- Later rounds run them in the order they were deferred, and the groups of one outer event in the order of their names.
 ---
 --- An outermost `HandleEvent` handles one event, and a call deferred outside of one is for a separate event. Everything
 --- that `HandleKeyedEvent` handles with the same key is one event. Each flush starts the numbers of events from 1 again.
@@ -19,7 +17,7 @@
 
 local MAX_CASCADE_ROUNDS = 100
 local MAX_CASCADE_CALLS = 300000
-local MAX_CASCADE_OUTER_EVENT_COUNT = 100000
+local MAX_CASCADE_OUTER_EVENTS = 50000
 local EMPTY = {}
 
 local isWaitingForFlush = false
@@ -28,6 +26,7 @@ local eventCount = 0
 local eventsByKey = {} ---@type table<string, integer?>
 local currentEvent ---@type integer?
 local outerEventCount = 0
+local outerEventStart = 0
 local triedCallGroups = EMPTY
 local roundCache = {}
 local firstCalls = {} ---@type { func: function, argument: any }[]
@@ -37,7 +36,7 @@ local deferredActivations = {} ---@type table<integer, function?>
 local deferredFunctions = {} ---@type table<integer, function?>
 local deferredGroupKeys = {} ---@type table<integer, table|string?>
 local deferringEvents = {} ---@type integer[]
-local deferredOuterEvents = {} ---@type integer[]
+local deferredEventStarts = {} ---@type integer[]
 local deferredOccurrences = {} ---@type table<integer, table?>
 local deferredFirstArguments, deferredSecondArguments, deferredThirdArguments = {}, {}, {}
 local isDeferredOncePerRound = {}
@@ -80,14 +79,14 @@ local function groupCalls(first, last)
 	return callGroups, groupOf
 end
 
-local function sortCallGroups(callGroups, areOuterEventsOrdered)
+local function sortCallGroups(callGroups, areEventsOrdered)
 	table.sort(callGroups, function(a, b)
 		if a.isTrigger ~= b.isTrigger then
 			return a.isTrigger
 		end
-		local outerEventA, outerEventB = deferredOuterEvents[a[1]], deferredOuterEvents[b[1]]
-		if areOuterEventsOrdered and outerEventA ~= outerEventB then
-			return outerEventA < outerEventB
+		local eventStartA, eventStartB = deferredEventStarts[a[1]], deferredEventStarts[b[1]]
+		if areEventsOrdered and eventStartA ~= eventStartB then
+			return eventStartA < eventStartB
 		end
 		return a.name < b.name
 	end)
@@ -147,7 +146,7 @@ end
 local function runRounds()
 	local first, rounds = 1, 0
 	maxCountedCallCount = getCountedCallCount() + MAX_CASCADE_CALLS
-	maxOuterEventCount = outerEventCount + MAX_CASCADE_OUTER_EVENT_COUNT
+	maxOuterEventCount = outerEventCount + MAX_CASCADE_OUTER_EVENTS
 	while first <= deferredCount do
 		rounds = rounds + 1
 		if rounds > MAX_CASCADE_ROUNDS or isCascadeTooLarge() then
@@ -227,12 +226,12 @@ end
 
 local function handleNumberedEvent(event, func, ...)
 	local enclosingEvent = currentEvent
+	if not enclosingEvent then
+		outerEventCount = outerEventCount + 1
+		outerEventStart = deferredCount + 1
+	end
 	currentEvent = event
-	-- Conditions that receive one callin can each handle separate events, in the order of the conditions.
-	local outerEventIncrement = enclosingEvent and 0 or 1
-	outerEventCount = outerEventCount + outerEventIncrement
 	callProtected(func, ...)
-	outerEventCount = outerEventCount + outerEventIncrement
 	currentEvent = enclosingEvent
 	if not isDeferring() then
 		makeAllDeferredCalls()
@@ -281,7 +280,7 @@ local function defer(groupKey, func, a, b, c)
 	deferredFirstArguments[deferredCount], deferredSecondArguments[deferredCount] = a, b
 	deferredThirdArguments[deferredCount] = c
 	deferringEvents[deferredCount] = currentEvent or getNextEvent()
-	deferredOuterEvents[deferredCount] = outerEventCount
+	deferredEventStarts[deferredCount] = currentEvent and outerEventStart or deferredCount
 end
 
 ---As `Defer`, but calls `run(condition, b, c)` only when `tryActivate(condition, b, c)` returns true.
