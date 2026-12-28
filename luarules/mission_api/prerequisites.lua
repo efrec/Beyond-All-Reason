@@ -152,26 +152,26 @@ local function couldPrerequisitesActivate(trigger, unmetPrerequisites, reachable
 end
 
 local function getMatching(required, unmetPrerequisites)
-	local classes, eventCounts = getEventClasses(required), {}
+	local classes, unmatchedEventCounts = getEventClasses(required), {}
 	for index, class in ipairs(classes) do
-		eventCounts[index] = class.eventCount
+		unmatchedEventCounts[index] = class.eventCount
 	end
 	local newOccurrenceCounts = {}
 	for _, requiredTrigger in ipairs(required) do
-		newOccurrenceCounts[requiredTrigger] = getOccurrenceCount(requiredTrigger, classes, eventCounts, false)
+		newOccurrenceCounts[requiredTrigger] = getOccurrenceCount(requiredTrigger, classes, unmatchedEventCounts, false)
 	end
 
 	---@class EventMatching
 	---@field unmetPrerequisites table<table, table[]> by trigger
 	---@field classes table[] groups of events that are interchangeable for every trigger
-	---@field eventCounts integer[] by class, without the events that are matched to a trigger
+	---@field unmatchedEventCounts integer[] by class
 	---@field newOccurrenceCounts table<table, integer> by trigger, for all of the round's events
-	---@field results table<table, table<string, boolean>> by trigger and eventCounts
+	---@field results table<table, table<string, boolean>> by trigger and unmatchedEventCounts
 	---@field testedSetCount integer
 	local matching = {
 		unmetPrerequisites = unmetPrerequisites,
 		classes = classes,
-		eventCounts = eventCounts,
+		unmatchedEventCounts = unmatchedEventCounts,
 		newOccurrenceCounts = newOccurrenceCounts,
 		results = {},
 		testedSetCount = 0,
@@ -185,15 +185,15 @@ local function isCountReached(trigger, matching)
 		return true
 	end
 	local matchedOccurrenceCount = matching.newOccurrenceCounts[trigger]
-		- getOccurrenceCount(trigger, matching.classes, matching.eventCounts, false)
+		- getOccurrenceCount(trigger, matching.classes, matching.unmatchedEventCounts, false)
 	return condition.occurrenceCount - matchedOccurrenceCount >= condition.count
 end
 
 local function canEventsMeetPrerequisitesWithout(classIndex, trigger, matching)
-	local eventCounts = matching.eventCounts
-	eventCounts[classIndex] = eventCounts[classIndex] - 1
+	local unmatchedEventCounts = matching.unmatchedEventCounts
+	unmatchedEventCounts[classIndex] = unmatchedEventCounts[classIndex] - 1
 	local met = canEventsMeetPrerequisites(trigger, matching)
-	eventCounts[classIndex] = eventCounts[classIndex] + 1
+	unmatchedEventCounts[classIndex] = unmatchedEventCounts[classIndex] + 1
 	return met
 end
 
@@ -202,7 +202,7 @@ local function findActivatingClass(trigger, matching, activatedOccurrences)
 		local attempt = class.attempts[trigger]
 		if
 			attempt
-			and matching.eventCounts[index] > 0
+			and matching.unmatchedEventCounts[index] > 0
 			and not (activatedOccurrences and activatedOccurrences[class.sharedOccurrence])
 			and canEventsMeetPrerequisitesWithout(index, trigger, matching)
 		then
@@ -218,11 +218,11 @@ local function willTriggerActivate(trigger, matching)
 
 	-- PERF: Without the results, a chain of prerequisites tests every combination of the round's events.
 	local results = table.ensureTable(matching.results, trigger)
-	local eventCounts = table.concat(matching.eventCounts, ",")
-	if results[eventCounts] == nil then
-		results[eventCounts] = isCountReached(trigger, matching) and findActivatingClass(trigger, matching) ~= nil
+	local resultKey = table.concat(matching.unmatchedEventCounts, ",")
+	if results[resultKey] == nil then
+		results[resultKey] = isCountReached(trigger, matching) and findActivatingClass(trigger, matching) ~= nil
 	end
-	return results[eventCounts]
+	return results[resultKey]
 end
 
 local function findBlockingPrerequisite(trigger, matching)
@@ -249,24 +249,25 @@ local function doesClassConcernTrigger(class, trigger, matching)
 	return false
 end
 
-local function canActivateForOccurrences(occurrenceCount, activatingCounts, trigger, matching)
+local function canActivateForOccurrences(occurrenceCount, activatingEventCounts, trigger, matching)
 	matching.testedSetCount = matching.testedSetCount + 1
 	local blockingPrerequisite = findBlockingPrerequisite(trigger, matching)
 	if not blockingPrerequisite then
 		return true
 	end
-	local eventCounts = matching.eventCounts
+	local unmatchedEventCounts = matching.unmatchedEventCounts
 	for index, class in ipairs(matching.classes) do
 		if matching.testedSetCount >= MAX_TESTED_EVENT_SETS then
 			return false
 		end
-		if activatingCounts[index] > 0 and doesClassConcernTrigger(class, blockingPrerequisite, matching) then
-			activatingCounts[index] = activatingCounts[index] - 1
-			eventCounts[index] = eventCounts[index] + 1
-			local canActivate = getOccurrenceCount(trigger, matching.classes, activatingCounts, true) >= occurrenceCount
-				and canActivateForOccurrences(occurrenceCount, activatingCounts, trigger, matching)
-			activatingCounts[index] = activatingCounts[index] + 1
-			eventCounts[index] = eventCounts[index] - 1
+		if activatingEventCounts[index] > 0 and doesClassConcernTrigger(class, blockingPrerequisite, matching) then
+			activatingEventCounts[index] = activatingEventCounts[index] - 1
+			unmatchedEventCounts[index] = unmatchedEventCounts[index] + 1
+			local canActivate = getOccurrenceCount(trigger, matching.classes, activatingEventCounts, true)
+					>= occurrenceCount
+				and canActivateForOccurrences(occurrenceCount, activatingEventCounts, trigger, matching)
+			activatingEventCounts[index] = activatingEventCounts[index] + 1
+			unmatchedEventCounts[index] = unmatchedEventCounts[index] - 1
 			if canActivate then
 				return true
 			end
@@ -276,14 +277,14 @@ local function canActivateForOccurrences(occurrenceCount, activatingCounts, trig
 end
 
 local function getMaxRepeatingActivationCount(minActivationCount, trigger, matching)
-	local activatingCounts = {}
+	local activatingEventCounts = {}
 	for index, class in ipairs(matching.classes) do
-		activatingCounts[index] = class.attempts[trigger] and class.eventCount or 0
-		matching.eventCounts[index] = class.eventCount - activatingCounts[index]
+		activatingEventCounts[index] = class.attempts[trigger] and class.eventCount or 0
+		matching.unmatchedEventCounts[index] = class.eventCount - activatingEventCounts[index]
 	end
-	local totalOccurrenceCount = getOccurrenceCount(trigger, matching.classes, activatingCounts, true)
+	local totalOccurrenceCount = getOccurrenceCount(trigger, matching.classes, activatingEventCounts, true)
 	for occurrenceCount = totalOccurrenceCount, minActivationCount + 1, -1 do
-		if canActivateForOccurrences(occurrenceCount, activatingCounts, trigger, matching) then
+		if canActivateForOccurrences(occurrenceCount, activatingEventCounts, trigger, matching) then
 			return occurrenceCount
 		end
 	end
@@ -309,7 +310,7 @@ local function getMaxActivationCount(trigger)
 		if class.sharedOccurrence then
 			activatedOccurrences[class.sharedOccurrence] = true
 		end
-		matching.eventCounts[classIndex] = matching.eventCounts[classIndex] - 1
+		matching.unmatchedEventCounts[classIndex] = matching.unmatchedEventCounts[classIndex] - 1
 		classIndex = trigger.settings.repeating and findActivatingClass(trigger, matching, activatedOccurrences)
 	end
 	if trigger.settings.repeating and activationCount > 0 then
