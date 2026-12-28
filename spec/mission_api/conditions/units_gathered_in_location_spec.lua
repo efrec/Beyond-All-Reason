@@ -18,6 +18,9 @@ local env = MissionSpecEnv.new({
 			end
 			return unitTeams[unitID] or 0
 		end,
+		GetUnitIsDead = function(unitID)
+			return dead[unitID] == true
+		end,
 		GetUnitIsBeingBuilt = function(unitID)
 			looks = looks + 1
 			return beingBuilt[unitID] == true
@@ -86,7 +89,7 @@ describe("mission_api.conditions.units_gathered_in_location", function()
 
 	local function frame(condition, context)
 		frameNumber = frameNumber + 1
-		callins.GameFrame(condition, context, frameNumber)
+		callins.GameFramePost(condition, context, frameNumber)
 	end
 
 	it("declares its type and parameters", function()
@@ -152,6 +155,15 @@ describe("mission_api.conditions.units_gathered_in_location", function()
 		callins.UnitDestroyed(condition, context, 102)
 		tracking.UntrackUnitID(102)
 		callins.UnitsLeftArea(condition, context, { 102 })
+		frame(condition, context)
+		assert.are.equal(1, fired())
+	end)
+
+	it("does not wait for a dead unit that still has its name", function()
+		local condition = squadCondition()
+		local context, fired = newContext()
+		callins.UnitsEnteredArea(condition, context, { 100, 101 })
+		dead[102] = true
 		frame(condition, context)
 		assert.are.equal(1, fired())
 	end)

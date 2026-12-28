@@ -26,7 +26,7 @@ end
 local function isGathered(parameters, unitIDsInside)
 	local anyWaitedFor = false
 	for _, unitID in ipairs(getIncludedUnits(parameters)) do
-		if not Spring.GetUnitIsBeingBuilt(unitID) then
+		if Spring.GetUnitIsDead(unitID) == false and not Spring.GetUnitIsBeingBuilt(unitID) then
 			if not unitIDsInside[unitID] then
 				return false
 			end
@@ -70,7 +70,7 @@ return {
 	callins = {
 		-- Looking at the group costs engine calls per unit, so it is done last: only after something
 		-- changed, before this gathering has fired, and not before a refused trigger's retry frame.
-		GameFrame = function(condition, context, frameNumber)
+		GameFramePost = function(condition, context, frameNumber)
 			if context.IsTriggerExhausted(condition) then
 				return
 			end

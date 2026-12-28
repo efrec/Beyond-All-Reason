@@ -68,7 +68,7 @@ describe("mission_api.triggers.area_cleared", function()
 
 	local function frame(condition, context)
 		frameNumber = frameNumber + 1
-		callins.GameFrame(condition, context, frameNumber)
+		callins.GameFramePost(condition, context, frameNumber)
 	end
 
 	local function clearOnce(condition, context, unitID)
@@ -143,6 +143,26 @@ describe("mission_api.triggers.area_cleared", function()
 			frame(condition, context)
 		end
 		assert.are.equal(2, asked)
+		frame(condition, context)
+		assert.are.equal(2, asked)
+	end)
+
+	it("asks a refused trigger again when a unit crosses the empty area before the refusal arrives", function()
+		local condition = teamCondition()
+		local asked, refuse = 0, nil
+		local context = newContext()
+		context.ActivateTrigger = function(_, onTryActivate, argument)
+			asked = asked + 1
+			refuse = function()
+				onTryActivate(condition, context, argument, false)
+			end
+		end
+		clearOnce(condition, context, 100)
+		callins.UnitsEnteredArea(condition, context, { 101 })
+		callins.UnitsLeftArea(condition, context, { 101 })
+		refuse()
+		assert.are.equal(1, asked)
+
 		frame(condition, context)
 		assert.are.equal(2, asked)
 	end)

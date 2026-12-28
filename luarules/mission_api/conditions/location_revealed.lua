@@ -22,7 +22,7 @@ return {
 		{ name = 'sensorAllianceName', required = true, type = ParameterTypes.AllianceName },
 	},
 	callins = {
-		GameFrame = function(condition, context, frameNumber)
+		GameFramePost = function(condition, context, frameNumber)
 			if frameNumber % CHECK_INTERVAL_FRAMES ~= 0 then
 				return
 			end

@@ -23,6 +23,8 @@ local missionLoaded = true
 local MARCH_UPDATE_FRAMES = math.floor(Game.gameSpeed / 2)
 local missionLoadError
 local missionLoadStep
+local isGamePaused = false
+local isGameOver = false
 
 local function failMission(reason)
 	GG["MissionAPI"] = nil
@@ -250,8 +252,6 @@ function gadget:GameFrame(frameNumber)
 
 	GG["MissionAPI"].Modules.Sounds.ProcessSoundQueue(frameNumber)
 	GG["MissionAPI"].Modules.Effects.ClearExpiredEffects(frameNumber)
-	GG["MissionAPI"].Modules.Areas.UpdateReshapes(frameNumber)
-	GG["MissionAPI"].Modules.AreaTracking.UpdateTrackedAreas()
 	GG["MissionAPI"].Modules.Orders.UpdateWaits(frameNumber)
 	GG["MissionAPI"].Modules.Cutscenes.Update(frameNumber)
 	if frameNumber % MARCH_UPDATE_FRAMES == 0 then
@@ -259,8 +259,29 @@ function gadget:GameFrame(frameNumber)
 	end
 end
 
+function gadget:GameFramePost(frameNumber)
+	GG["MissionAPI"].Modules.Areas.UpdateReshapes(frameNumber)
+	GG["MissionAPI"].Modules.AreaTracking.UpdateTrackedAreas()
+end
+
 function gadget:UnitFromFactory(unitID, unitDefID, unitTeam, factoryID)
 	GG["MissionAPI"].Modules.Orders.OnUnitFromFactory(unitID, factoryID)
+end
+
+local function sendPersistentVariables()
+	SendToUnsynced("MissionPersistentVariables", GG["MissionAPI"].Modules.PersistentVariables.Encode())
+end
+
+local function flushFinishedGame()
+	-- A player can leave a finished game while it is paused, and then no other frame ends.
+	if isGameOver and isGamePaused then
+		GG["MissionAPI"].Modules.Scheduler.Flush()
+	end
+end
+
+function gadget:GamePaused(playerID, isPaused)
+	isGamePaused = isPaused
+	flushFinishedGame()
 end
 
 function gadget:GameOver()
@@ -268,7 +289,10 @@ function gadget:GameOver()
 		return
 	end
 
-	SendToUnsynced("MissionPersistentVariables", GG["MissionAPI"].Modules.PersistentVariables.Encode())
+	-- Triggers that activate in the same frame can still write persistent variables.
+	GG["MissionAPI"].Modules.Scheduler.DeferLast(sendPersistentVariables)
+	isGameOver = true
+	flushFinishedGame()
 end
 
 function gadget:Shutdown()
