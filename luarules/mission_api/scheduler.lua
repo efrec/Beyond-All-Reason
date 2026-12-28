@@ -27,7 +27,7 @@ local eventsByKey = {} ---@type table<string, integer?>
 local currentEvent ---@type integer?
 local outerEventCount = 0
 local outerEventStart = 0
-local triedCallGroups = EMPTY
+local roundGroups = EMPTY
 local roundCache = {}
 local firstCalls = {} ---@type { func: function, argument: any }[]
 local lastCalls = {} ---@type { func: function, argument: any }[]
@@ -64,19 +64,19 @@ local function clearDeferredCall(i)
 end
 
 local function groupCalls(first, last)
-	local callGroups, groupOf = {}, {}
+	local callGroups, groupsByKey = {}, {}
 	for i = first, last do
 		local groupKey = deferredGroupKeys[i]
-		local callGroup = groupOf[groupKey]
+		local callGroup = groupsByKey[groupKey]
 		if not callGroup then
 			local isTrigger = type(groupKey) == "table"
 			callGroup = { isTrigger = isTrigger, name = isTrigger and tostring(groupKey.triggerID) or groupKey }
 			callGroups[#callGroups + 1] = callGroup
-			groupOf[groupKey] = callGroup
+			groupsByKey[groupKey] = callGroup
 		end
 		callGroup[#callGroup + 1] = i
 	end
-	return callGroups, groupOf
+	return callGroups, groupsByKey
 end
 
 local function sortCallGroups(callGroups, areEventsOrdered)
@@ -167,13 +167,13 @@ local function runRounds()
 
 		-- Anything deferred by the calls in this round waits for the next round.
 		local last = deferredCount
-		local callGroups, groupOf = groupCalls(first, last)
+		local callGroups, groupsByKey = groupCalls(first, last)
 		sortCallGroups(callGroups, rounds > 1)
-		triedCallGroups = groupOf
+		roundGroups = groupsByKey
 		for _, callGroup in ipairs(callGroups) do
 			tryDeferredActivations(callGroup)
 		end
-		triedCallGroups = EMPTY
+		roundGroups = EMPTY
 		if next(roundCache) then
 			roundCache = {}
 		end
@@ -323,7 +323,7 @@ end
 ---@return integer[] events
 ---@return table<integer, table?> occurrences
 local function getRoundEvents(groupKey)
-	local callGroup = triedCallGroups[groupKey]
+	local callGroup = roundGroups[groupKey]
 	if not callGroup then
 		return EMPTY, EMPTY
 	end
@@ -342,7 +342,7 @@ end
 ---@param name string
 ---@return table?
 local function getRoundCache(name)
-	if triedCallGroups ~= EMPTY then
+	if roundGroups ~= EMPTY then
 		return table.ensureTable(roundCache, name)
 	end
 end
