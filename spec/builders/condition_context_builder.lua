@@ -111,7 +111,7 @@ function TCB:Build()
 		return activated
 	end
 
-	-- Simpler than tryActivateForOccurrence in api_missions_triggers.lua, which the gadget keeps local: an
+	-- Simpler than tryActivateOccurrence in api_missions_triggers.lua, which the gadget keeps local: an
 	-- activation uses up only the occurrence that it was for.
 	local function activateTriggerForOccurrence(condition, occurrence)
 		if occurrence[condition] then
