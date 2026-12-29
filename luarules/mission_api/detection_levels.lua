@@ -165,9 +165,9 @@ local function getLevelWithoutChange(unitID, changedAllyTeam, ownerAllyTeam)
 	return level
 end
 
-local function getAllyTeamBehindChange(unitID, levelMask, isDetected, changedAllyTeams)
+local function findSensorAllyTeam(unitID, levelMask, isDetected, changedAllyTeams)
 	local ownerAllyTeam = Spring.GetUnitAllyTeam(unitID)
-	local firstChanged
+	local sensorAllyTeam
 	for index = 1, sensorAllyTeamCount do
 		local allyTeamID = sensorAllyTeams[index]
 		if changedAllyTeams[allyTeamID] and allyTeamID ~= ownerAllyTeam then
@@ -175,10 +175,10 @@ local function getAllyTeamBehindChange(unitID, levelMask, isDetected, changedAll
 			if (bit_and(levelWithoutChange, levelMask) ~= 0) ~= isDetected then
 				return allyTeamID
 			end
-			firstChanged = firstChanged or allyTeamID
+			sensorAllyTeam = sensorAllyTeam or allyTeamID
 		end
 	end
-	return firstChanged
+	return sensorAllyTeam
 end
 
 ---Build the DetectionUpdate artificial callin for UnitDetected and UnitUndetected.
@@ -212,7 +212,7 @@ local function newDetectionUpdate(fireOnDetection, matchesUnit)
 				then
 					-- Two allyTeams that detect one unit are two events.
 					local allyTeamID = sensorAllyTeam
-						or getAllyTeamBehindChange(unitID, levelMask, isDetected, changedAllyTeams)
+						or findSensorAllyTeam(unitID, levelMask, isDetected, changedAllyTeams)
 					context.ActivateTriggerForUnit(condition, unitID, allyTeamID)
 				end
 			end
