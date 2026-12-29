@@ -12,7 +12,7 @@ local MAX_TESTED_EVENT_SETS = 1000
 local triggers ---@type table<string, table>
 local conditionKinds ---@type table<string, string>
 local isTriggerActiveInStage ---@type fun(trigger: table): boolean
-local isMetricSatisfied ---@type fun(condition: table, value: number): boolean
+local isMetricSatisfied ---@type fun(condition: table): boolean
 local isOccurrenceRetried ---@type fun(condition: table, occurrence: table): boolean
 local canEventsMeetPrerequisites ---@type fun(trigger: table, matching: EventMatching): boolean
 
@@ -142,7 +142,7 @@ local function couldPrerequisitesActivate(trigger, unmetPrerequisites, couldActi
 			couldActivate[prerequisite] = false
 			couldActivate[prerequisite] = #scheduler.GetRoundEvents(condition) > 0
 				and isTriggerActiveInStage(prerequisite)
-				and (not isMetric(prerequisite) or isMetricSatisfied(condition, condition.lastValue))
+				and (not isMetric(prerequisite) or isMetricSatisfied(condition))
 				and (not condition.count or condition.occurrenceCount >= condition.count)
 				and couldPrerequisitesActivate(prerequisite, unmetPrerequisites, couldActivate)
 		end
