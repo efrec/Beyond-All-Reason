@@ -165,9 +165,9 @@ local function getMatching(triggersInGraph, unmetPrerequisites)
 
 	---@class EventMatching
 	---@field unmetPrerequisites table<table, table[]> by trigger
-	---@field eventGroups table[] groups of events that are interchangeable for every trigger
+	---@field eventGroups table[]
 	---@field unmatchedEventCounts integer[] by event group
-	---@field newOccurrenceCounts table<table, integer> by trigger, for all of the round's events
+	---@field newOccurrenceCounts table<table, integer> by trigger
 	---@field results table<table, table<string, boolean>> by trigger and unmatchedEventCounts
 	---@field testedSetCount integer
 	local matching = {
