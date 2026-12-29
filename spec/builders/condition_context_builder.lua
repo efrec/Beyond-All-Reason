@@ -111,9 +111,9 @@ function TCB:Build()
 		return activated
 	end
 
-	-- Simpler than tryActivateOccurrence in api_missions_triggers.lua, which the gadget keeps local: an
+	-- Simpler than tryActivateForOccurrence in api_missions_triggers.lua, which the gadget keeps local: an
 	-- activation uses up only the occurrence that it was for.
-	local function activateTriggerForOccurrence(condition, occurrence)
+	local function tryActivateForOccurrence(condition, occurrence)
 		if occurrence[condition] then
 			return false
 		end
@@ -128,14 +128,14 @@ function TCB:Build()
 		end,
 		ActivateTriggerForUnit = function(condition, _, _, occurrence)
 			if occurrence then
-				scheduler.DeferForOccurrence(activateTriggerForOccurrence, function() end, condition, occurrence)
+				scheduler.DeferActivationForOccurrence(tryActivateForOccurrence, function() end, condition, occurrence)
 			else
 				scheduler.DeferActivation(activateTrigger, function() end, condition)
 			end
 		end,
 		ActivateTriggerOncePerBuildee = function(condition, buildeeID)
 			local start = table.ensureTable(constructionStarts, buildeeID)
-			scheduler.DeferForOccurrence(activateTriggerForOccurrence, function() end, condition, start)
+			scheduler.DeferActivationForOccurrence(tryActivateForOccurrence, function() end, condition, start)
 		end,
 		-- Metric conditions only report what they sampled; the gadget compares it
 		-- with the condition's bounds, so the mock records the value and nothing more.

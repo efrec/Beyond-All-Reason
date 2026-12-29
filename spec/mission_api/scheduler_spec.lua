@@ -556,7 +556,7 @@ describe("mission_api.scheduler", function()
 			end
 
 			local occurrence = {}
-			scheduler.HandleEvent(scheduler.DeferForOccurrence, readOccurrences, run, "trigger", occurrence)
+			scheduler.HandleEvent(scheduler.DeferActivationForOccurrence, readOccurrences, run, "trigger", occurrence)
 			assert.are.equal(occurrence, roundOccurrences[1])
 
 			scheduler.HandleEvent(scheduler.DeferActivation, readOccurrences, run, "trigger")
@@ -566,7 +566,7 @@ describe("mission_api.scheduler", function()
 		it("never keep an occurrence after the last round", function()
 			local occurrences = setmetatable({ {} }, { __mode = "v" })
 			scheduler.HandleEvent(function()
-				scheduler.DeferForOccurrence(function() end, run, "trigger", occurrences[1])
+				scheduler.DeferActivationForOccurrence(function() end, run, "trigger", occurrences[1])
 			end)
 			collectgarbage()
 			assert.is_nil(occurrences[1])

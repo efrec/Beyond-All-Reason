@@ -289,9 +289,9 @@ end
 
 ---As `DeferActivation`, for an occurrence that several events can report, such as a construction with several builders.
 ---@param occurrence table
-local function deferForOccurrence(tryActivate, run, condition, occurrence)
+local function deferActivationForOccurrence(tryActivate, run, condition, occurrence)
 	if not isDeferring() then
-		handleEvent(deferForOccurrence, tryActivate, run, condition, occurrence)
+		handleEvent(deferActivationForOccurrence, tryActivate, run, condition, occurrence)
 		return
 	end
 	deferActivation(tryActivate, run, condition, occurrence)
@@ -376,7 +376,7 @@ return {
 	Flush = flush,
 	Defer = defer,
 	DeferActivation = deferActivation,
-	DeferForOccurrence = deferForOccurrence,
+	DeferActivationForOccurrence = deferActivationForOccurrence,
 	DeferActivationOncePerRound = deferActivationOncePerRound,
 	GetRoundEvents = getRoundEvents,
 	GetRoundCache = getRoundCache,

@@ -247,7 +247,7 @@ local function deferActivation(condition, onTryActivate, argument)
 	end
 end
 
-local function tryActivateOccurrence(condition, occurrence)
+local function tryActivateForOccurrence(condition, occurrence)
 	local result = occurrence[condition]
 	if result.activated then
 		return false
@@ -260,7 +260,7 @@ local function tryActivateOccurrence(condition, occurrence)
 	return result.activated
 end
 
-local function deferOccurrence(condition, occurrence)
+local function deferActivationForOccurrence(condition, occurrence)
 	local result = occurrence[condition]
 	if not result then
 		result = {}
@@ -272,7 +272,7 @@ local function deferOccurrence(condition, occurrence)
 		return
 	end
 	result.isRetried = result.roundResult ~= nil
-	scheduler.DeferForOccurrence(tryActivateOccurrence, runTrigger, condition, occurrence)
+	scheduler.DeferActivationForOccurrence(tryActivateForOccurrence, runTrigger, condition, occurrence)
 end
 
 local function isOccurrenceRetried(condition, occurrence)
@@ -448,9 +448,8 @@ local function inFactory(buildeeID)
 	return builder and builder.isFactory
 end
 
--- ConstructionStarted sees a buildee from both UnitCreated and BuildAssisted.
-local function deferConstructionStart(condition, buildeeID)
-	deferOccurrence(condition, table_ensure(constructionStarts, buildeeID))
+local function deferActivationForConstructionStart(condition, buildeeID)
+	deferActivationForOccurrence(condition, table_ensure(constructionStarts, buildeeID))
 end
 
 local function addIncomeFromReclaimStep(featureID)
@@ -928,7 +927,7 @@ function gadget:Initialize()
 			local eventKey = getEventKey(condition.type, unitID, eventKeySuffix or "")
 			scheduler.HandleKeyedEvent(
 				eventKey,
-				occurrence and deferOccurrence or deferActivation,
+				occurrence and deferActivationForOccurrence or deferActivation,
 				condition,
 				occurrence
 			)
@@ -945,7 +944,7 @@ function gadget:Initialize()
 		DoesFeatureHaveName = doesFeatureHaveName,
 		IsBuildFrameOwner = isBuildFrameOwner,
 		InFactory = inFactory,
-		ActivateTriggerOncePerBuildee = deferConstructionStart,
+		ActivateTriggerOncePerBuildee = deferActivationForConstructionStart,
 		WasUnderConstruction = wasUnderConstruction,
 		IsFeatureInArea = isFeatureInArea,
 		ConstructionState = constructionState,
