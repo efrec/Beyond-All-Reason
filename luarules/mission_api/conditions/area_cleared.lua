@@ -24,11 +24,11 @@ local function isOccupied(context, parameters, unitIDs)
 	return occupied
 end
 
-local function onTryActivate(condition, context, frameNumber, activated)
+local function onTryActivate(condition, context, activated)
 	local occupancy = context.OccupiedAreas[condition]
 	if not activated and occupancy then
 		occupancy.cleared = true
-		occupancy.retryFrame = frameNumber + RETRY_FRAMES
+		occupancy.retryFrame = Spring.GetGameFrame() + RETRY_FRAMES
 	end
 end
 
@@ -66,7 +66,7 @@ return {
 				return
 			end
 			occupancy.cleared = false
-			context.ActivateTrigger(condition, onTryActivate, frameNumber)
+			context.ActivateTrigger(condition, onTryActivate)
 		end,
 		UnitsEnteredArea = function(condition, context, unitIDs)
 			local occupancy = context.OccupiedAreas[condition]

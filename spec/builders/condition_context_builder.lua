@@ -8,7 +8,7 @@
 -- is also how a test varies an answer part-way through.
 
 ---@class ConditionContextMock
----@field ActivateTrigger fun(condition: table, onTryActivate: function?, argument: any?)
+---@field ActivateTrigger fun(condition: table, onTryActivate: function?)
 ---@field ActivateTriggerForUnit fun(condition: table, unitID: number, eventKeySuffix: string?, occurrence: table?)
 ---@field ActivateTriggerOncePerBuildee fun(condition: table, buildeeID: number)
 ---@field EvaluateMetric fun(condition: table, value: number)
@@ -100,13 +100,13 @@ function TCB:Build()
 
 	local context ---@type ConditionContextMock
 
-	local function activateTrigger(condition, onTryActivate, argument)
+	local function activateTrigger(condition, onTryActivate)
 		local activated = getActivationResult(condition)
 		if activated then
 			activateCalls[#activateCalls + 1] = { condition = condition }
 		end
 		if onTryActivate then
-			onTryActivate(condition, context, argument, activated)
+			onTryActivate(condition, context, activated)
 		end
 		return activated
 	end
@@ -123,8 +123,8 @@ function TCB:Build()
 
 	context = {
 		-- Activates in the first round, as the triggers gadget's ActivateTrigger does.
-		ActivateTrigger = function(condition, onTryActivate, argument)
-			scheduler.DeferActivation(activateTrigger, function() end, condition, onTryActivate, argument)
+		ActivateTrigger = function(condition, onTryActivate)
+			scheduler.DeferActivation(activateTrigger, function() end, condition, onTryActivate)
 		end,
 		ActivateTriggerForUnit = function(condition, _, _, occurrence)
 			if occurrence then

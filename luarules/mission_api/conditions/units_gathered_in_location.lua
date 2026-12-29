@@ -43,7 +43,7 @@ local function markChanged(context, condition)
 	end
 end
 
-local function onTryActivate(condition, context, frameNumber, activated)
+local function onTryActivate(condition, context, activated)
 	local gathering = context.GatheredUnitsInAreas[condition]
 	if not gathering then
 		return
@@ -53,7 +53,7 @@ local function onTryActivate(condition, context, frameNumber, activated)
 		gathering.changed = false
 		gathering.retryFrame = nil
 	else
-		gathering.retryFrame = frameNumber + RETRY_FRAMES
+		gathering.retryFrame = Spring.GetGameFrame() + RETRY_FRAMES
 	end
 end
 
@@ -86,7 +86,7 @@ return {
 				gathering.changed = false
 				gathering.retryFrame = nil
 			else
-				context.ActivateTrigger(condition, onTryActivate, frameNumber)
+				context.ActivateTrigger(condition, onTryActivate)
 			end
 		end,
 		UnitsEnteredArea = function(condition, context, unitIDs)

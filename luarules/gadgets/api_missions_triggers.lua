@@ -229,19 +229,19 @@ deferPendingConditions = function()
 	end
 end
 
-local function tryActivateAndNotify(condition, onTryActivate, argument)
+local function tryActivateAndNotify(condition, onTryActivate)
 	local activated = tryActivate(condition)
-	onTryActivate(condition, conditionContext, argument, activated)
+	onTryActivate(condition, conditionContext, activated)
 	return activated
 end
 
 ---Activates the condition's trigger in the next round, and returns nothing.
----A condition that needs the outcome passes onTryActivate(condition, context, argument, activated),
+---A condition that needs the outcome passes onTryActivate(condition, context, activated),
 ---which is called before the trigger's actions run.
-local function deferActivation(condition, onTryActivate, argument)
+local function deferActivation(condition, onTryActivate)
 	tallyOccurrence(condition)
 	if onTryActivate then
-		scheduler.DeferActivation(tryActivateAndNotify, runTrigger, condition, onTryActivate, argument)
+		scheduler.DeferActivation(tryActivateAndNotify, runTrigger, condition, onTryActivate)
 	else
 		scheduler.DeferActivation(tryActivate, runTrigger, condition)
 	end

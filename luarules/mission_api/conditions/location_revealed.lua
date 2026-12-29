@@ -8,7 +8,7 @@ local ConditionKinds = GG['MissionAPI'].Modules.ConditionKinds
 -- Half a second is soon enough for a line of dialogue, at one LOS read per trigger.
 local CHECK_INTERVAL_FRAMES = math.floor(0.5 * Game.gameSpeed)
 
-local function revealLocation(condition, context, argument, activated)
+local function revealLocation(condition, context, activated)
 	if activated then
 		context.RevealedLocations[condition] = true
 	end

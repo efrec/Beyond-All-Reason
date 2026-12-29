@@ -29,7 +29,7 @@ local deferredActivations = {} ---@type table<integer, function?>
 local deferredFunctions = {} ---@type table<integer, function?>
 local deferringEvents = {} ---@type integer[]
 local deferredOccurrences = {} ---@type table<integer, table?>
-local deferredFirstArguments, deferredSecondArguments, deferredThirdArguments = {}, {}, {}
+local deferredFirstArguments, deferredSecondArguments = {}, {}
 local isDeferredOncePerRound = {}
 local maxDeferredCount, maxOuterEventCount = 0, 0
 local onCallFailed ---@type fun(message: string)?
@@ -52,9 +52,6 @@ local function clearDeferredCall(i)
 	deferredActivations[i], deferredFunctions[i], deferredFirstArguments[i] = nil, nil, nil
 	if deferredSecondArguments[i] ~= nil then
 		deferredSecondArguments[i] = nil
-	end
-	if deferredThirdArguments[i] ~= nil then
-		deferredThirdArguments[i] = nil
 	end
 end
 
@@ -88,8 +85,7 @@ local function tryDeferredActivations(callGroup)
 		local tryActivate = deferredActivations[i]
 		if tryActivate then
 			deferredActivations[i] = nil
-			local success, result =
-				pcall(tryActivate, deferredFirstArguments[i], deferredSecondArguments[i], deferredThirdArguments[i])
+			local success, result = pcall(tryActivate, deferredFirstArguments[i], deferredSecondArguments[i])
 			if not success then
 				logFailure(result)
 			end
@@ -109,10 +105,10 @@ end
 
 local function makeDeferredCall(i)
 	local func = deferredFunctions[i]
-	-- PERF: This is faster and lighter than variadic args. We have no fourth argument to pass.
-	local a, b, c = deferredFirstArguments[i], deferredSecondArguments[i], deferredThirdArguments[i]
+	-- PERF: This is faster and lighter than variadic args. We have no third argument to pass.
+	local a, b = deferredFirstArguments[i], deferredSecondArguments[i]
 	clearDeferredCall(i)
-	local success, message = pcall(func, a, b, c)
+	local success, message = pcall(func, a, b)
 	if not success then
 		logFailure(message)
 	end
@@ -266,12 +262,12 @@ local function run()
 	end
 end
 
-local function deferCall(tryActivate, occurrence, groupKey, func, a, b, c)
+local function deferCall(tryActivate, occurrence, groupKey, func, a, b)
 	if not groupKey then
 		error("A deferred call needs a group key", 3)
 	end
 	if not (currentEvent or isWaiting or isRunning) then
-		handleEvent(deferCall, tryActivate, occurrence, groupKey, func, a, b, c)
+		handleEvent(deferCall, tryActivate, occurrence, groupKey, func, a, b)
 		return
 	end
 	deferredCount = deferredCount + 1
@@ -283,9 +279,6 @@ local function deferCall(tryActivate, occurrence, groupKey, func, a, b, c)
 	if b ~= nil then
 		deferredSecondArguments[deferredCount] = b
 	end
-	if c ~= nil then
-		deferredThirdArguments[deferredCount] = c
-	end
 	if tryActivate then
 		deferredActivations[deferredCount] = tryActivate
 	end
@@ -294,15 +287,15 @@ local function deferCall(tryActivate, occurrence, groupKey, func, a, b, c)
 	end
 end
 
----Calls `func(a, b, c)` in the next round, or immediately when calls are not being deferred.
+---Calls `func(a, b)` in the next round, or immediately when calls are not being deferred.
 ---@param groupKey table|string
-local function defer(groupKey, func, a, b, c)
-	deferCall(nil, nil, groupKey, func, a, b, c)
+local function defer(groupKey, func, a, b)
+	deferCall(nil, nil, groupKey, func, a, b)
 end
 
----Calls `func(condition, b, c)` in the next round, if `tryActivate(condition, b, c)` returns true as the round starts.
-local function deferActivation(tryActivate, func, condition, b, c)
-	deferCall(tryActivate, nil, condition, func, condition, b, c)
+---Calls `func(condition, b)` in the next round, if `tryActivate(condition, b)` returns true as the round starts.
+local function deferActivation(tryActivate, func, condition, b)
+	deferCall(tryActivate, nil, condition, func, condition, b)
 end
 
 ---Defers an activation for an occurrence that several events share, such as a construction with several builders.

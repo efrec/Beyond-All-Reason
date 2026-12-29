@@ -456,7 +456,7 @@ describe("api_missions_triggers event system", function()
 	-- TEAM_DIED is an event that activates on TeamDied for its teamID; ATTEMPT is the same, and records the outcome.
 	-- DIED_TEAM_ID is a metric whose value is the ID of the team that died last.
 	local TEAM_DIED, ATTEMPT, VARIABLE_VALUE, DIED_TEAM_ID = 10, 11, 12, 13
-	local missionApi, events, outcomes, arguments, logged ---@type table, string[], boolean[], any[], string[]
+	local missionApi, events, outcomes, logged ---@type table, string[], boolean[], string[]
 
 	local function onTeamDied(condition, context, teamID)
 		if condition.parameters.teamID == teamID then
@@ -468,11 +468,10 @@ describe("api_missions_triggers event system", function()
 	local function onAttemptTeamDied(condition, context, teamID)
 		if condition.parameters.teamID == teamID then
 			events[#events + 1] = "received " .. teamID
-			context.ActivateTrigger(condition, function(_, _, argument, activated)
-				events[#events + 1] = "tried " .. argument
+			context.ActivateTrigger(condition, function(_, _, activated)
+				events[#events + 1] = "tried " .. teamID
 				outcomes[#outcomes + 1] = activated
-				arguments[#arguments + 1] = argument
-			end, teamID)
+			end)
 		end
 	end
 
@@ -622,7 +621,7 @@ describe("api_missions_triggers event system", function()
 	end
 
 	before_each(function()
-		events, outcomes, arguments, logged = {}, {}, {}, {}
+		events, outcomes, logged = {}, {}, {}
 		env.Spring.Log = function(_, _, message)
 			logged[#logged + 1] = message
 		end
@@ -733,7 +732,6 @@ describe("api_missions_triggers event system", function()
 			teamDied(1)
 
 			assert.are.same({ false, true, false }, outcomes)
-			assert.are.same({ 1, 1, 1 }, arguments)
 		end)
 
 		it("does not activate an inactive trigger", function()

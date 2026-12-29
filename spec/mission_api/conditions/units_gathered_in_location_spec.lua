@@ -8,6 +8,7 @@ local unitTeams, beingBuilt = {}, {}
 ---@type table<integer, boolean?>
 local dead = {}
 local looks = 0
+local frameNumber = 0
 
 -- unit_query captures these at its load.
 local env = MissionSpecEnv.new({
@@ -34,6 +35,9 @@ local env = MissionSpecEnv.new({
 		GetTeamUnitDefCount = function()
 			return 0
 		end,
+		GetGameFrame = function()
+			return frameNumber
+		end,
 	},
 })
 
@@ -46,7 +50,6 @@ local callins = ConditionContextBuilder.DispatchedCallins(unitsGathered.callins)
 describe("mission_api.conditions.units_gathered_in_location", function()
 	local tracking = GG["MissionAPI"].Modules.Tracking
 	local area = { x = 0, z = 0, radius = 100 }
-	local frameNumber = 0
 
 	before_each(function()
 		unitTeams, beingBuilt, looks, frameNumber = {}, {}, 0, 0

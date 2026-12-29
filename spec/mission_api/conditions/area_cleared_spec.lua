@@ -8,6 +8,7 @@ local summarizeSchema = require("mission_api.schema_spec_helper")
 local unitTeams, unitAllyTeams = {}, {}
 ---@type table<integer, true>
 local deadUnits = {}
+local frameNumber = 0
 
 local env = MissionSpecEnv.new({
 	Spring = {
@@ -20,6 +21,9 @@ local env = MissionSpecEnv.new({
 		GetUnitIsDead = function(unitID)
 			return deadUnits[unitID] == true
 		end,
+		GetGameFrame = function()
+			return frameNumber
+		end,
 	},
 })
 
@@ -31,7 +35,6 @@ local callins = ConditionContextBuilder.DispatchedCallins(areaCleared.callins)
 
 describe("mission_api.triggers.area_cleared", function()
 	local area = { x = 0, z = 0, radius = 100 }
-	local frameNumber = 0
 
 	before_each(function()
 		unitTeams, unitAllyTeams, deadUnits, frameNumber = {}, {}, {}, 0
@@ -151,10 +154,10 @@ describe("mission_api.triggers.area_cleared", function()
 		local condition = teamCondition()
 		local asked, refuse = 0, nil
 		local context = newContext()
-		context.ActivateTrigger = function(_, onTryActivate, argument)
+		context.ActivateTrigger = function(_, onTryActivate)
 			asked = asked + 1
 			refuse = function()
-				onTryActivate(condition, context, argument, false)
+				onTryActivate(condition, context, false)
 			end
 		end
 		clearOnce(condition, context, 100)
