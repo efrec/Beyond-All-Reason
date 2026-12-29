@@ -468,16 +468,22 @@ local function addIncomeFromReclaimStep(featureID)
 	t.energy = (t.energy or 0) + energyBefore - energy
 end
 
-----------------------------------------------------------------
---- Call-ins:
-----------------------------------------------------------------
-
 local function advance()
 	scheduler.Run()
 	if Spring.GetGameRulesParam("gamePaused") ~= 1 then
 		scheduler.Wait()
 	end
 end
+
+local function endIdleCameraControl()
+	if not camera.IsCameraActionPlaying() then
+		camera.EndCameraControl()
+	end
+end
+
+----------------------------------------------------------------
+--- Call-ins:
+----------------------------------------------------------------
 
 function gadget:GameStart()
 	dispatchCallin("VariablesInitialized")
@@ -810,12 +816,6 @@ function gadget:FeatureDestroyed(featureID, attackerAllyTeamID)
 
 	featureReclaimTeam[featureID] = nil
 	scheduler.DeferFirst(untrackFeatureID, featureID)
-end
-
-local function endIdleCameraControl()
-	if not camera.IsCameraActionPlaying() then
-		camera.EndCameraControl()
-	end
 end
 
 function gadget:RecvLuaMsg(message, playerID)
