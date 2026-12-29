@@ -267,8 +267,8 @@ local function deferOccurrence(condition, occurrence)
 		occurrence[condition] = result
 		tallyOccurrence(condition)
 	end
-	local hasRoundActivated = result.roundResult and result.roundResult.activated
-	if hasRoundActivated then
+	local activatedInRound = result.roundResult and result.roundResult.activated
+	if activatedInRound then
 		return
 	end
 	result.isRetried = result.roundResult ~= nil
