@@ -70,7 +70,7 @@ local hasVision ---@type table<AllyTeamID, boolean?>
 local buildees ---@type table<UnitID, UnitID> by builder
 local stockpileProgress ---@type number
 local recorded, warnings ---@type string[], string[]
-local gameEnds ---@type AllyTeamID[][]
+local gameOverWinners ---@type AllyTeamID[][]
 local gameControls ---@type { pausedByMission: boolean?, playerInputLock: integer? }
 local gamePaused ---@type boolean
 
@@ -127,7 +127,7 @@ local env = MissionSpecEnv.new({
 		DestroyUnit = destroyUnit,
 		Echo = function() end,
 		GameOver = function(winningAllyTeamIDs)
-			gameEnds[#gameEnds + 1] = winningAllyTeamIDs
+			gameOverWinners[#gameOverWinners + 1] = winningAllyTeamIDs
 		end,
 		GetAllyTeamList = function()
 			return { OWNER_ALLY_TEAM_ID, 1, GAIA_ALLY_TEAM_ID, 3 }
@@ -261,7 +261,7 @@ local function includeModule(name)
 end
 
 local function startMission(mission)
-	units, unitsInArea, recorded, warnings, gameEnds, gamePaused = {}, {}, {}, {}, {}, false
+	units, unitsInArea, recorded, warnings, gameOverWinners, gamePaused = {}, {}, {}, {}, {}, false
 	hasVision, buildees, gameControls, stockpileProgress = {}, {}, {}, 0
 	-- The action, condition, and module files read GG['MissionAPI'] at load time.
 	local seismicContacts = includeModule("seismic_contacts")
@@ -353,7 +353,7 @@ local function getResult()
 		stage = missionApi.CurrentStageID,
 		recorded = recorded,
 		warnings = warnings,
-		gameEnds = gameEnds,
+		gameOverWinners = gameOverWinners,
 		gameControls = gameControls,
 		livingUnits = #getTeamUnits(TEAM_ID),
 		names = {},
@@ -387,24 +387,24 @@ local function getResult()
 	return result
 end
 
-local function getOrders(items)
-	if #items <= 1 then
-		return { items }
+local function getPermutations(values)
+	if #values <= 1 then
+		return { values }
 	end
-	local orders = {}
-	for index, first in ipairs(items) do
+	local permutations = {}
+	for index, first in ipairs(values) do
 		local others = {}
-		for otherIndex, other in ipairs(items) do
+		for otherIndex, other in ipairs(values) do
 			if otherIndex ~= index then
 				others[#others + 1] = other
 			end
 		end
-		for _, order in ipairs(getOrders(others)) do
-			table.insert(order, 1, first)
-			orders[#orders + 1] = order
+		for _, permutation in ipairs(getPermutations(others)) do
+			table.insert(permutation, 1, first)
+			permutations[#permutations + 1] = permutation
 		end
 	end
-	return orders
+	return permutations
 end
 
 --- Starts the mission and activates its Start triggers once for every order of its triggers.
@@ -413,7 +413,7 @@ local function assertResultInEveryOrder(mission, expected)
 	local triggerIDs = table.keys(mission.triggers)
 	table.sort(triggerIDs)
 	local firstResult
-	for _, order in ipairs(getOrders(triggerIDs)) do
+	for _, order in ipairs(getPermutations(triggerIDs)) do
 		activationOrder = order
 		startMission(mission)
 		gadget:TeamDied(1)
@@ -1306,7 +1306,7 @@ describe("mission_api triggers in one round", function()
 					win0 = action("Victory", { allianceNames = { 0 } }),
 					win1 = action("Victory", { allianceNames = { 1 } }),
 				},
-			}, { gameEnds = { { 0 }, { 1 } } })
+			}, { gameOverWinners = { { 0 }, { 1 } } })
 		end)
 	end)
 
@@ -1387,7 +1387,7 @@ describe("mission_api triggers in one frame", function()
 	--- Kills the mission's units in one frame, in every order, and checks the parts of each result.
 	local function assertResultInEveryKillOrder(mission, expected)
 		activationOrder = table.keys(mission.triggers)
-		for _, unitIDs in ipairs(getOrders(table.keys(mission.units))) do
+		for _, unitIDs in ipairs(getPermutations(table.keys(mission.units))) do
 			startMission(mission)
 			for _, unitID in ipairs(unitIDs) do
 				destroyUnit(unitID)
@@ -1539,16 +1539,16 @@ describe("mission_api triggers in one frame", function()
 		for unitID = 1, UNIT_COUNT do
 			unitNames[unitID] = "unit" .. unitID
 		end
-		for squadName in ipairs(squads) do
-			prerequisites[squadName] = "killed" .. squadName
-			triggers[prerequisites[squadName]] = onKill("squad" .. squadName, {})
+		for squadIndex in ipairs(squads) do
+			prerequisites[squadIndex] = "killed" .. squadIndex
+			triggers[prerequisites[squadIndex]] = onKill("squad" .. squadIndex, {})
 		end
 		triggers.anyKilled = onKill(nil, {}, { prerequisites = prerequisites })
 		activationOrder = table.keys(triggers)
 		startMission({ units = unitNames, triggers = triggers, actions = {} })
-		for squadName, unitIDs in ipairs(squads) do
+		for squadIndex, unitIDs in ipairs(squads) do
 			for _, unitID in ipairs(unitIDs) do
-				missionApi.Modules.Tracking.TrackUnit("squad" .. squadName, unitID)
+				missionApi.Modules.Tracking.TrackUnit("squad" .. squadIndex, unitID)
 			end
 		end
 		for unitID = 1, UNIT_COUNT do
@@ -1637,7 +1637,7 @@ describe("mission_api triggers in one frame", function()
 
 	it("never activate in a later frame for a buildee that met a prerequisite, whichever comes first", function()
 		activationOrder = { "first", "next" }
-		for _, builderIDs in ipairs(getOrders({ 1, 2 })) do
+		for _, builderIDs in ipairs(getPermutations({ 1, 2 })) do
 			local first = onConstruction()
 			first.parameters.includeUnit = { unitName = "frame" }
 			startMission({
@@ -1661,7 +1661,7 @@ describe("mission_api triggers in one frame", function()
 	it("activate for each buildee that does not meet the prerequisite, however many builders start them", function()
 		activationOrder = { "prerequisite", "started" }
 		local function assertStartedActivations(prerequisite, activationCount)
-			for _, builderIDs in ipairs(getOrders({ 1, 2, 3 })) do
+			for _, builderIDs in ipairs(getPermutations({ 1, 2, 3 })) do
 				startMission({
 					units = { "builder", "builder", "builder", "frame", "otherFrame" },
 					triggers = {
@@ -1684,7 +1684,7 @@ describe("mission_api triggers in one frame", function()
 	end)
 
 	it("activate for a finished unit that dies in the same frame, whichever callin comes first", function()
-		for _, steps in ipairs(getOrders({ "finish", "kill" })) do
+		for _, steps in ipairs(getPermutations({ "finish", "kill" })) do
 			activationOrder = { "finished" }
 			startMission({
 				units = { "frame" },
@@ -1724,7 +1724,7 @@ describe("mission_api triggers in one frame", function()
 	end
 
 	it("refuse a unit that dies in the frame its dwell time ends, whichever comes first", function()
-		for _, steps in ipairs(getOrders({ "frame", "kill" })) do
+		for _, steps in ipairs(getPermutations({ "frame", "kill" })) do
 			activationOrder = { "dwelled" }
 			startMission({ units = { "scout" }, triggers = { dwelled = onDwell("scout") }, actions = {} })
 			unitsInArea = { 1 }
@@ -1742,7 +1742,7 @@ describe("mission_api triggers in one frame", function()
 
 	it("activate once for two units whose dwell time ends together, when one of them meets the prerequisite", function()
 		activationOrder = { "leaderDwelled", "dwelled" }
-		for _, unitNames in ipairs(getOrders({ "leader", "scout" })) do
+		for _, unitNames in ipairs(getPermutations({ "leader", "scout" })) do
 			startMission({
 				units = unitNames,
 				triggers = {
@@ -1761,7 +1761,7 @@ describe("mission_api triggers in one frame", function()
 	end)
 
 	it("activate for each unit whose dwell time ends, except the one that meets the prerequisite", function()
-		for _, order in ipairs(getOrders({ "firstDwelled", "dwelled" })) do
+		for _, order in ipairs(getPermutations({ "firstDwelled", "dwelled" })) do
 			activationOrder = order
 			startMission({
 				units = { "scout", "scout", "scout" },
@@ -1811,7 +1811,7 @@ describe("mission_api triggers in one frame", function()
 			missionApi.Modules.AreaTracking.UpdateTrackedAreas()
 			assert.are.same({ bothDwelled = 1, dwelled = 1 }, getResult().activations)
 		end
-		for _, order in ipairs(getOrders({ "bothDwelled", "dwelled" })) do
+		for _, order in ipairs(getPermutations({ "bothDwelled", "dwelled" })) do
 			activationOrder = order
 			assertBothActivate(1)
 			assertBothActivate(2)
@@ -1842,7 +1842,7 @@ describe("mission_api triggers in one frame", function()
 
 	it("meet a prerequisite with any builder of the same buildee", function()
 		activationOrder = { "byFirst", "byAny" }
-		for _, builders in ipairs(getOrders({ "first", "second" })) do
+		for _, builders in ipairs(getPermutations({ "first", "second" })) do
 			startMission({
 				units = { builders[1], builders[2], "frame" },
 				triggers = {
@@ -1877,33 +1877,33 @@ describe("mission_api triggers in one frame", function()
 	it("activate as often in every order of many buildees that each have two builders", function()
 		local GROUP_COUNT = 5
 		local buildeeCount = 3 * GROUP_COUNT
-		local unitNames, centers, sides = {}, {}, {}
+		local unitNames, sharedBuildeeIDs, unsharedBuildeeIDs = {}, {}, {}
 		for index = 1, buildeeCount do
 			unitNames[index] = "buildee" .. index
 			unitNames[buildeeCount + index] = "maker"
 			unitNames[2 * buildeeCount + index] = "helper"
-			table.insert(index <= GROUP_COUNT and centers or sides, index)
+			table.insert(index <= GROUP_COUNT and sharedBuildeeIDs or unsharedBuildeeIDs, index)
 		end
 
 		local triggers = { anyStarted = onConstruction() }
 		local prerequisites = { "anyStarted" }
-		for index, side in ipairs(sides) do
-			local center = (index - 1) % GROUP_COUNT + 1
+		for index, unsharedBuildeeID in ipairs(unsharedBuildeeIDs) do
+			local sharedBuildeeID = (index - 1) % GROUP_COUNT + 1
 			local pairStarted = onConstruction("maker")
 			pairStarted.parameters.excludeUnit = {}
 			for unitID = 1, buildeeCount do
-				if unitID ~= side and unitID ~= center then
+				if unitID ~= unsharedBuildeeID and unitID ~= sharedBuildeeID then
 					table.insert(pairStarted.parameters.excludeUnit, { unitName = unitNames[unitID] })
 				end
 			end
-			triggers["pairStarted" .. side] = pairStarted
-			prerequisites[#prerequisites + 1] = "pairStarted" .. side
+			triggers["pairStarted" .. unsharedBuildeeID] = pairStarted
+			prerequisites[#prerequisites + 1] = "pairStarted" .. unsharedBuildeeID
 		end
 		triggers.started = onConstruction("maker", { repeating = true, prerequisites = prerequisites })
 		activationOrder = table.keys(triggers)
 
 		local activationCounts = {}
-		for _, order in ipairs({ { centers, sides }, { sides, centers } }) do
+		for _, order in ipairs({ { sharedBuildeeIDs, unsharedBuildeeIDs }, { unsharedBuildeeIDs, sharedBuildeeIDs } }) do
 			startMission({ units = unitNames, triggers = triggers, actions = {} })
 			for unitID = 1, buildeeCount do
 				buildees[2 * buildeeCount + unitID] = unitID
@@ -1979,7 +1979,7 @@ describe("mission_api triggers in one frame", function()
 			}
 		end
 		local function assertNextArrivalActivations(unitIDs, teamID, activationCount)
-			for _, order in ipairs(getOrders({ "firstArrival", "nextArrival" })) do
+			for _, order in ipairs(getPermutations({ "firstArrival", "nextArrival" })) do
 				activationOrder = order
 				startMission({
 					units = { "scout", "scout" },
@@ -2014,7 +2014,7 @@ describe("mission_api triggers in one frame", function()
 					actions = {},
 				}
 			end
-			for _, order in ipairs(getOrders({ "earlier", "later" })) do
+			for _, order in ipairs(getPermutations({ "earlier", "later" })) do
 				activationOrder = order
 				startMission({
 					units = { "scout" },
@@ -2051,7 +2051,7 @@ describe("mission_api triggers in one frame", function()
 			}
 		end
 		local function assertLaterActivations(earlierAllyTeam, laterAllyTeam, allyTeamIDs, activationCount)
-			for _, order in ipairs(getOrders({ "earlier", "later" })) do
+			for _, order in ipairs(getPermutations({ "earlier", "later" })) do
 				activationOrder = order
 				startMission({
 					units = { "scout" },
@@ -2270,7 +2270,7 @@ describe("mission_api triggers in one frame", function()
 	it("meet a prerequisite with another stay or progress of the same unit, found at the same time", function()
 		local function assertLaterActivations(earlier, later, activationCount, finishedCount)
 			later.settings = { prerequisites = { "earlier" } }
-			for _, order in ipairs(getOrders({ "earlier", "later" })) do
+			for _, order in ipairs(getPermutations({ "earlier", "later" })) do
 				activationOrder = order
 				startMission({ units = { "silo" }, triggers = { earlier = earlier, later = later }, actions = {} })
 				unitsInArea = { 1 }
@@ -2334,7 +2334,7 @@ describe("mission_api triggers in one frame", function()
 	end)
 
 	it("wait for the end of the frame that a player's message comes before", function()
-		for _, steps in ipairs(getOrders({ "click", "kill" })) do
+		for _, steps in ipairs(getPermutations({ "click", "kill" })) do
 			activationOrder = { "writer", "reader" }
 			startMission({
 				variables = { x = 0 },

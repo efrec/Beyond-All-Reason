@@ -81,11 +81,11 @@ local function loadGadget(options, world)
 				func()
 			end,
 			DeferLast = function(func)
-				world.lastFunction = func
+				world.deferredFunction = func
 			end,
 			Run = function()
 				world.hasRun = true
-				world.lastFunction()
+				world.deferredFunction()
 			end,
 		},
 		["luarules/mission_api/persistent_variables.lua"] = {
