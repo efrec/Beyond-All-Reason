@@ -675,7 +675,7 @@ local function onUnitDestroyed(unitID, unitDefID, unitTeam, attackerID, attacker
 
 	-- TODO: Will become a general method for informing presentation layer that a unit is gone.
 	GG["MissionAPI"].Modules.UnitMarkers.RemoveUnitMarkers(unitID)
-	-- Conditions in the same frame still test the dead unit's names, and actions never find it by them.
+	-- Conditions in the same frame still test the dead unit's names.
 	scheduler.DeferFirst(removeUnit, unitID)
 end
 function gadget:UnitDestroyed(unitID, unitDefID, unitTeam, attackerID, attackerDefID, attackerTeam, weaponDefID)
@@ -828,7 +828,7 @@ function gadget:RecvLuaMsg(message, playerID)
 	local cameraActionID = camera.ReadCameraActionEnded(message, playerID)
 	if cameraActionID then
 		handleEvent(camera.OnCameraActionEnded, cameraActionID)
-		-- A trigger on the end of the action can start the next one.
+		-- A trigger can start another camera action when this one ends.
 		scheduler.DeferLast(endIdleCameraControl)
 		return true
 	end
@@ -919,10 +919,7 @@ function gadget:Initialize()
 
 	conditionContext = {
 		ActivateTrigger = deferActivation,
-		---As ActivateTrigger, for a condition that finds several units in one callin. Each unit is a separate event,
-		---and eventKeySuffix tells apart the events that one unit can have in one poll.
-		---A condition that reports the same occurrence every frame passes the same table for it each time. The gadget
-		---stores the condition's result in that table.
+		---Each unit is a separate event. Events that share an occurrence must pass the same table for it.
 		ActivateTriggerForUnit = function(condition, unitID, eventKeySuffix, occurrence)
 			local eventKey = getEventKey(condition.type, unitID, eventKeySuffix or "")
 			scheduler.HandleKeyedEvent(
