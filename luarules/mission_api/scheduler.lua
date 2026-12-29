@@ -40,8 +40,7 @@ local deferredEventStarts = {} ---@type integer[]
 local deferredOccurrences = {} ---@type table<integer, table?>
 local deferredFirstArguments, deferredSecondArguments, deferredThirdArguments = {}, {}, {}
 local isDeferredOncePerRound = {}
-local oncePerRoundCallCount = 0
-local maxCountedCallCount, maxOuterEventCount = 0, 0
+local maxDeferredCount, maxOuterEventCount = 0, 0
 local onCallFailed ---@type fun(message: string)?
 local onRoundStarted ---@type fun()?
 
@@ -124,13 +123,8 @@ local function makeDeferredCall(i)
 	callProtected(func, a, b, c)
 end
 
--- A round has at most one once-per-round call for each condition, so those cannot grow.
-local function getCountedCallCount()
-	return deferredCount - oncePerRoundCallCount
-end
-
 local function isCascadeTooLarge()
-	return getCountedCallCount() > maxCountedCallCount or outerEventCount > maxOuterEventCount
+	return deferredCount > maxDeferredCount or outerEventCount > maxOuterEventCount
 end
 
 local function makeCallsInGroup(callGroup)
@@ -145,7 +139,7 @@ end
 
 local function runRounds()
 	local first, rounds = 1, 0
-	maxCountedCallCount = getCountedCallCount() + MAX_CASCADE_CALLS
+	maxDeferredCount = deferredCount + MAX_CASCADE_CALLS
 	maxOuterEventCount = outerEventCount + MAX_CASCADE_OUTER_EVENTS
 	while first <= deferredCount do
 		rounds = rounds + 1
@@ -185,7 +179,7 @@ local function runRounds()
 	for i = first, deferredCount do
 		clearDeferredCall(i)
 	end
-	deferredCount, oncePerRoundCallCount = 0, 0
+	deferredCount = 0
 	if next(deferredOccurrences) then
 		deferredOccurrences = {}
 	end
@@ -313,7 +307,7 @@ end
 local function deferActivationOncePerRound(tryActivate, run, condition)
 	if not isDeferredOncePerRound[condition] then
 		isDeferredOncePerRound[condition] = true
-		oncePerRoundCallCount = oncePerRoundCallCount + 1
+		maxDeferredCount = maxDeferredCount + 1
 		deferActivation(tryActivationOncePerRound, run, condition, tryActivate)
 	end
 end
