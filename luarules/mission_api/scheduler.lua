@@ -259,14 +259,12 @@ local function run()
 	end
 end
 
----Calls `func(a, b, c)` in the next round, or immediately when calls are not being deferred.
----@param groupKey table|string
-local function defer(groupKey, func, a, b, c)
+local function deferCall(tryActivate, occurrence, groupKey, func, a, b, c)
 	if not groupKey then
-		error("A deferred call needs a group key", 2)
+		error("A deferred call needs a group key", 3)
 	end
 	if isIdle() then
-		handleEvent(func, a, b, c)
+		handleEvent(deferCall, tryActivate, occurrence, groupKey, func, a, b, c)
 		return
 	end
 	deferredCount = deferredCount + 1
@@ -275,27 +273,24 @@ local function defer(groupKey, func, a, b, c)
 	deferredThirdArguments[deferredCount] = c
 	deferringEvents[deferredCount] = currentEvent or getNextEvent()
 	deferredEventStarts[deferredCount] = currentEvent and outerEventStart or deferredCount
+	deferredActivations[deferredCount], deferredOccurrences[deferredCount] = tryActivate, occurrence
+end
+
+---Calls `func(a, b, c)` in the next round, or immediately when calls are not being deferred.
+---@param groupKey table|string
+local function defer(groupKey, func, a, b, c)
+	deferCall(nil, nil, groupKey, func, a, b, c)
 end
 
 ---As `Defer`, but calls `func(condition, b, c)` only when `tryActivate(condition, b, c)` returns true.
 local function deferActivation(tryActivate, func, condition, b, c)
-	if isIdle() then
-		handleEvent(deferActivation, tryActivate, func, condition, b, c)
-		return
-	end
-	defer(condition, func, condition, b, c)
-	deferredActivations[deferredCount] = tryActivate
+	deferCall(tryActivate, nil, condition, func, condition, b, c)
 end
 
 ---As `DeferActivation`, for an occurrence that several events can report, such as a construction with several builders.
 ---@param occurrence table
 local function deferActivationForOccurrence(tryActivate, func, condition, occurrence)
-	if isIdle() then
-		handleEvent(deferActivationForOccurrence, tryActivate, func, condition, occurrence)
-		return
-	end
-	deferActivation(tryActivate, func, condition, occurrence)
-	deferredOccurrences[deferredCount] = occurrence
+	deferCall(tryActivate, occurrence, condition, func, condition, occurrence)
 end
 
 local function tryActivationOncePerRound(condition, tryActivate)
