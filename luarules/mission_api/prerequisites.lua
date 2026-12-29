@@ -331,8 +331,6 @@ local function havePrerequisitesActivated(trigger)
 	return true
 end
 
----Returns whether the trigger's prerequisites let it activate once more.
----Between rounds, only prerequisites that have activated are met.
 local function arePrerequisitesMet(trigger)
 	if havePrerequisitesActivated(trigger) then
 		return true
