@@ -1,7 +1,7 @@
 ---
---- Tests whether a trigger's prerequisites have activated, or will activate in the round that is trying its activations.
---- In one round, each trigger in a chain of prerequisites needs a different event.
---- A metric depends on no single event, so its trigger meets a prerequisite for every event.
+--- Tests whether a trigger's prerequisites activated or will activate in the same round.
+--- One event activates at most one trigger in a chain of unmet prerequisites.
+--- Metrics are exempt, because they use a net value instead of an event.
 ---
 
 local ConditionKinds = VFS.Include("luarules/mission_api/condition_kinds.lua")
