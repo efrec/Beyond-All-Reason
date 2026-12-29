@@ -1,7 +1,7 @@
 ---
 --- Defers the activations of triggers, which is deferred coupling, and runs them in rounds in a fixed order.
 ---
---- Calls are deferred while an event is handled, and from `StartDeferring` to `Flush`. Otherwise they are made
+--- Calls are deferred while an event is handled, and from `Wait` to `Run`. Otherwise they are made
 --- immediately. A round tries every activation deferred to it before it makes any call.
 --- What a round's calls defer waits for the next round, which is an iterative cycle policy.
 --- A round's calls with the same group key are made back to back. A group key is the condition of the trigger that runs,
@@ -12,7 +12,7 @@
 --- Later rounds run them in the order they were deferred, and the groups of one outer event in the order of their names.
 ---
 --- An outermost `HandleEvent` handles one event, and a call deferred outside of one is for a separate event. Everything
---- that `HandleKeyedEvent` handles with the same key is one event. Each flush starts the numbers of events from 1 again.
+--- that `HandleKeyedEvent` handles with the same key is one event. Each run starts the numbers of events from 1 again.
 ---
 
 local MAX_CASCADE_ROUNDS = 100
@@ -20,8 +20,8 @@ local MAX_CASCADE_CALLS = 300000
 local MAX_CASCADE_OUTER_EVENTS = 50000
 local EMPTY = {}
 
-local isWaitingForFlush = false
-local isFlushing = false
+local isWaiting = false
+local isRunning = false
 local eventCount = 0
 local eventsByKey = {} ---@type table<string, integer?>
 local currentEvent ---@type integer?
@@ -195,14 +195,14 @@ local function makeCalls(calls)
 end
 
 local function makeAllDeferredCalls()
-	isFlushing = true
+	isRunning = true
 	makeCalls(firstCalls)
 	runRounds()
 	while lastCalls[1] do
 		makeCalls(lastCalls)
 		runRounds()
 	end
-	isFlushing = false
+	isRunning = false
 	eventCount, outerEventCount = 0, 0
 	if next(eventsByKey) then
 		eventsByKey = {}
@@ -214,8 +214,8 @@ local function getNextEvent()
 	return eventCount
 end
 
-local function isDeferring()
-	return currentEvent ~= nil or isWaitingForFlush or isFlushing
+local function isIdle()
+	return not (currentEvent or isWaiting or isRunning)
 end
 
 local function handleNumberedEvent(event, func, ...)
@@ -227,34 +227,34 @@ local function handleNumberedEvent(event, func, ...)
 	currentEvent = event
 	callProtected(func, ...)
 	currentEvent = enclosingEvent
-	if not isDeferring() then
+	if isIdle() then
 		makeAllDeferredCalls()
 	end
 end
 
 ---Calls `func(...)` for a new event, or for the event that is being handled.
 ---The calls that it defers are made before `HandleEvent` returns, except in another event, in a round, or from
----`StartDeferring` to `Flush`.
+---`Wait` to `Run`.
 local function handleEvent(func, ...)
 	handleNumberedEvent(currentEvent or getNextEvent(), func, ...)
 end
 
----As `HandleEvent`, but every call with the same key is for one event until the flush, also inside another event.
+---As `HandleEvent`, but every call with the same key is for one event until the next run, also inside another event.
 ---@param key string
 local function handleKeyedEvent(key, func, ...)
 	eventsByKey[key] = eventsByKey[key] or getNextEvent()
 	handleNumberedEvent(eventsByKey[key], func, ...)
 end
 
----Defers the calls of every event until `Flush`.
-local function startDeferring()
-	isWaitingForFlush = true
+---Defers the calls of every event until `Run`.
+local function wait()
+	isWaiting = true
 end
 
----Makes every call deferred since `StartDeferring`. While an event is handled, this waits until its handling ends.
-local function flush()
-	isWaitingForFlush = false
-	if not isDeferring() then
+---Makes every call deferred since `Wait`. While an event is handled, this waits until its handling ends.
+local function run()
+	isWaiting = false
+	if isIdle() then
 		makeAllDeferredCalls()
 	end
 end
@@ -265,7 +265,7 @@ local function defer(groupKey, func, a, b, c)
 	if not groupKey then
 		error("A deferred call needs a group key", 2)
 	end
-	if not isDeferring() then
+	if isIdle() then
 		handleEvent(func, a, b, c)
 		return
 	end
@@ -277,24 +277,24 @@ local function defer(groupKey, func, a, b, c)
 	deferredEventStarts[deferredCount] = currentEvent and outerEventStart or deferredCount
 end
 
----As `Defer`, but calls `run(condition, b, c)` only when `tryActivate(condition, b, c)` returns true.
-local function deferActivation(tryActivate, run, condition, b, c)
-	if not isDeferring() then
-		handleEvent(deferActivation, tryActivate, run, condition, b, c)
+---As `Defer`, but calls `func(condition, b, c)` only when `tryActivate(condition, b, c)` returns true.
+local function deferActivation(tryActivate, func, condition, b, c)
+	if isIdle() then
+		handleEvent(deferActivation, tryActivate, func, condition, b, c)
 		return
 	end
-	defer(condition, run, condition, b, c)
+	defer(condition, func, condition, b, c)
 	deferredActivations[deferredCount] = tryActivate
 end
 
 ---As `DeferActivation`, for an occurrence that several events can report, such as a construction with several builders.
 ---@param occurrence table
-local function deferActivationForOccurrence(tryActivate, run, condition, occurrence)
-	if not isDeferring() then
-		handleEvent(deferActivationForOccurrence, tryActivate, run, condition, occurrence)
+local function deferActivationForOccurrence(tryActivate, func, condition, occurrence)
+	if isIdle() then
+		handleEvent(deferActivationForOccurrence, tryActivate, func, condition, occurrence)
 		return
 	end
-	deferActivation(tryActivate, run, condition, occurrence)
+	deferActivation(tryActivate, func, condition, occurrence)
 	deferredOccurrences[deferredCount] = occurrence
 end
 
@@ -304,11 +304,11 @@ local function tryActivationOncePerRound(condition, tryActivate)
 end
 
 ---As `DeferActivation`, but tries each condition once in a round, so it reads the condition's net value.
-local function deferActivationOncePerRound(tryActivate, run, condition)
+local function deferActivationOncePerRound(tryActivate, func, condition)
 	if not isDeferredOncePerRound[condition] then
 		isDeferredOncePerRound[condition] = true
 		maxDeferredCount = maxDeferredCount + 1
-		deferActivation(tryActivationOncePerRound, run, condition, tryActivate)
+		deferActivation(tryActivationOncePerRound, func, condition, tryActivate)
 	end
 end
 
@@ -343,7 +343,7 @@ end
 
 ---Calls `func(argument)` before the first round, or immediately in a round or when calls are not being deferred.
 local function deferFirst(func, argument)
-	if isFlushing or not isDeferring() then
+	if isRunning or isIdle() then
 		func(argument)
 		return
 	end
@@ -352,7 +352,7 @@ end
 
 ---Calls `func(argument)` when no deferred call is left, and then makes the calls that it defers.
 local function deferLast(func, argument)
-	if not isDeferring() then
+	if isIdle() then
 		handleEvent(func, argument)
 		return
 	end
@@ -372,8 +372,8 @@ end
 return {
 	HandleEvent = handleEvent,
 	HandleKeyedEvent = handleKeyedEvent,
-	StartDeferring = startDeferring,
-	Flush = flush,
+	Wait = wait,
+	Run = run,
 	Defer = defer,
 	DeferActivation = deferActivation,
 	DeferActivationForOccurrence = deferActivationForOccurrence,

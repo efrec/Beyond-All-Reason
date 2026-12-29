@@ -272,16 +272,16 @@ local function sendPersistentVariables()
 	SendToUnsynced("MissionPersistentVariables", GG["MissionAPI"].Modules.PersistentVariables.Encode())
 end
 
-local function flushFinishedGame()
+local function runAfterGameOver()
 	-- A player can leave a finished game while it is paused, and then no other frame ends.
 	if isGameOver and isGamePaused then
-		GG["MissionAPI"].Modules.Scheduler.Flush()
+		GG["MissionAPI"].Modules.Scheduler.Run()
 	end
 end
 
 function gadget:GamePaused(playerID, isPaused)
 	isGamePaused = isPaused
-	flushFinishedGame()
+	runAfterGameOver()
 end
 
 function gadget:GameOver()
@@ -292,7 +292,7 @@ function gadget:GameOver()
 	-- Triggers that activate in the same frame can still write persistent variables.
 	GG["MissionAPI"].Modules.Scheduler.DeferLast(sendPersistentVariables)
 	isGameOver = true
-	flushFinishedGame()
+	runAfterGameOver()
 end
 
 function gadget:Shutdown()

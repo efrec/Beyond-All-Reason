@@ -473,9 +473,9 @@ end
 ----------------------------------------------------------------
 
 local function advance()
-	scheduler.Flush()
+	scheduler.Run()
 	if Spring.GetGameRulesParam("gamePaused") ~= 1 then
-		scheduler.StartDeferring()
+		scheduler.Wait()
 	end
 end
 
@@ -487,10 +487,10 @@ end
 
 function gadget:GameFrame(frameNumber)
 	if not inFrameEnd then
-		scheduler.Flush()
+		scheduler.Run()
 	end
 	inFrameEnd = false
-	scheduler.StartDeferring()
+	scheduler.Wait()
 
 	-- Displayed countdowns tick together on whole seconds, non-displayed ones
 	-- relative to their creation frame (see Decrement() in countdowns.lua):

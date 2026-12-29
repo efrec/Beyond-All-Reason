@@ -83,14 +83,14 @@ local function loadGadget(options, world)
 			DeferLast = function(func)
 				world.lastFunction = func
 			end,
-			Flush = function()
-				world.isFlushed = true
+			Run = function()
+				world.hasRun = true
 				world.lastFunction()
 			end,
 		},
 		["luarules/mission_api/persistent_variables.lua"] = {
 			Encode = function()
-				return world.isFlushed and "after the flush" or "before the flush"
+				return world.hasRun and "after the run" or "before the run"
 			end,
 		},
 		["luarules/mission_api/parameter_processing.lua"] = {
@@ -247,26 +247,26 @@ describe("api_missions load guard", function()
 		assert.are.same({ "reshaped 1", "found units" }, world.areaUpdates)
 	end)
 
-	it("sends the persistent variables of a finished game when the frame is flushed", function()
+	it("sends the persistent variables of a finished game when the scheduler runs", function()
 		local env = start()
 		env.gadget:GameOver()
 		assert.is_nil(world.sentVariables)
 
-		env.GG.MissionAPI.Modules.Scheduler.Flush()
-		assert.are.equal("after the flush", world.sentVariables)
+		env.GG.MissionAPI.Modules.Scheduler.Run()
+		assert.are.equal("after the run", world.sentVariables)
 	end)
 
-	it("flushes when a finished game is paused, whichever comes first", function()
+	it("runs the scheduler when a finished game is paused, whichever comes first", function()
 		local env = start()
 		env.gadget:GameOver()
 		env.gadget:GamePaused(0, true)
-		assert.are.equal("after the flush", world.sentVariables)
+		assert.are.equal("after the run", world.sentVariables)
 
 		env = start()
 		env.gadget:GamePaused(0, true)
-		assert.is_nil(world.isFlushed)
+		assert.is_nil(world.hasRun)
 		env.gadget:GameOver()
-		assert.are.equal("after the flush", world.sentVariables)
+		assert.are.equal("after the run", world.sentVariables)
 	end)
 
 	it("blames the mission file when it raises while loading", function()

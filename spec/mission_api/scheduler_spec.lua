@@ -379,7 +379,7 @@ describe("mission_api.scheduler", function()
 		end)
 	end)
 
-	describe("Deferring until a flush", function()
+	describe("Waiting for a run", function()
 		local ran ---@type string[]
 
 		local function run(label)
@@ -388,10 +388,10 @@ describe("mission_api.scheduler", function()
 
 		before_each(function()
 			ran = {}
-			scheduler.StartDeferring()
+			scheduler.Wait()
 		end)
 
-		it("makes the calls that separate events defer at the flush", function()
+		it("makes the calls that separate events defer at the next run", function()
 			scheduler.HandleEvent(scheduler.Defer, "a", run, "a")
 			scheduler.Defer("b", run, "b")
 			scheduler.DeferActivation(function()
@@ -399,7 +399,7 @@ describe("mission_api.scheduler", function()
 			end, run, "c")
 			assert.are.same({}, ran)
 
-			scheduler.Flush()
+			scheduler.Run()
 			assert.are.same({ "a", "b", "c" }, ran)
 
 			scheduler.Defer("after", run, "after")
@@ -418,7 +418,7 @@ describe("mission_api.scheduler", function()
 				scheduler.HandleEvent(deferForGroups, "d", "c")
 			end)
 			scheduler.Defer("a", run, "a")
-			scheduler.Flush()
+			scheduler.Run()
 
 			assert.are.same({ "a", "b", "e", "f", "c", "d" }, ran)
 		end)
@@ -429,7 +429,7 @@ describe("mission_api.scheduler", function()
 				run("round")
 			end)
 			scheduler.DeferFirst(run, "first")
-			scheduler.Flush()
+			scheduler.Run()
 
 			assert.are.same({ "first", "during the round", "round" }, ran)
 		end)
@@ -444,7 +444,7 @@ describe("mission_api.scheduler", function()
 				scheduler.Defer("trigger", function()
 					scheduler.Defer("trigger", run, "second round")
 				end)
-				scheduler.Flush()
+				scheduler.Run()
 
 				assert.are.same({ "second round", "last", "deferred by last" }, ran)
 			end
@@ -538,10 +538,10 @@ describe("mission_api.scheduler", function()
 				scheduler.HandleEvent(scheduler.DeferActivation, readEvents, run, second)
 			end
 
-			scheduler.StartDeferring()
+			scheduler.Wait()
 			scheduler.HandleEvent(deferTwice)
 			scheduler.DeferActivation(readEvents, run, first)
-			scheduler.Flush()
+			scheduler.Run()
 
 			assert.are.same({ 1, 2 }, roundEvents[first])
 			assert.are.same({ 1 }, roundEvents[second])
@@ -572,14 +572,14 @@ describe("mission_api.scheduler", function()
 			assert.is_nil(occurrences[1])
 		end)
 
-		it("read one event for everything handled with the same key before a flush", function()
+		it("read one event for everything handled with the same key before a run", function()
 			local roundEvents
 			local function readEvents(groupKey)
 				roundEvents = scheduler.GetRoundEvents(groupKey)
 			end
 
 			for _ = 1, 2 do
-				scheduler.StartDeferring()
+				scheduler.Wait()
 				scheduler.HandleKeyedEvent("a", scheduler.DeferActivation, readEvents, run, "trigger")
 				scheduler.HandleKeyedEvent("b", scheduler.DeferActivation, readEvents, run, "trigger")
 				scheduler.HandleKeyedEvent("a", scheduler.DeferActivation, readEvents, run, "trigger")
@@ -591,7 +591,7 @@ describe("mission_api.scheduler", function()
 					run,
 					"trigger"
 				)
-				scheduler.Flush()
+				scheduler.Run()
 				assert.are.same({ 1, 2, 1, 1 }, roundEvents)
 			end
 		end)
