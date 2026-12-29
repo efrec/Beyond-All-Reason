@@ -116,8 +116,8 @@ one mission to the next. Variables let an author store state that the game does 
 parameters, thresholds, and objective fields depend on that state without writing code.
 
 The principle is that every value that reads a variable equals the variable's current value.
-A change to a variable applies immediately to later actions in the same trigger, and to all other
-conditions and actions in the next round.
+A write to a variable applies immediately to every later action in the same round. Conditions
+respond to it in the next round.
 Conditions and actions receive the value, never the reference.
 
 - Any parameter value, or any part of one, can reference a variable. The runtime resolves
