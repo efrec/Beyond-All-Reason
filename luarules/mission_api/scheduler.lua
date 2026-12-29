@@ -51,7 +51,13 @@ end
 
 local function clearDeferredCall(i)
 	deferredActivations[i], deferredFunctions[i], deferredGroupKeys[i] = nil, nil, nil
-	deferredFirstArguments[i], deferredSecondArguments[i], deferredThirdArguments[i] = nil, nil, nil
+	deferredFirstArguments[i] = nil
+	if deferredSecondArguments[i] ~= nil then
+		deferredSecondArguments[i] = nil
+	end
+	if deferredThirdArguments[i] ~= nil then
+		deferredThirdArguments[i] = nil
+	end
 end
 
 local function groupCalls(first, last)
@@ -265,11 +271,22 @@ local function deferCall(tryActivate, occurrence, groupKey, func, a, b, c)
 	end
 	deferredCount = deferredCount + 1
 	deferredFunctions[deferredCount], deferredGroupKeys[deferredCount] = func, groupKey
-	deferredFirstArguments[deferredCount], deferredSecondArguments[deferredCount] = a, b
-	deferredThirdArguments[deferredCount] = c
+	deferredFirstArguments[deferredCount] = a
 	deferringEvents[deferredCount] = currentEvent or getNextEvent()
 	deferredEventStarts[deferredCount] = currentEvent and outerEventStart or deferredCount
-	deferredActivations[deferredCount], deferredOccurrences[deferredCount] = tryActivate, occurrence
+	-- PERF: Writing nil to a missing key inserts the key, which is slower than this test.
+	if b ~= nil then
+		deferredSecondArguments[deferredCount] = b
+	end
+	if c ~= nil then
+		deferredThirdArguments[deferredCount] = c
+	end
+	if tryActivate then
+		deferredActivations[deferredCount] = tryActivate
+	end
+	if occurrence then
+		deferredOccurrences[deferredCount] = occurrence
+	end
 end
 
 ---Calls `func(a, b, c)` in the next round, or immediately when calls are not being deferred.
