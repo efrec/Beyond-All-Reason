@@ -225,25 +225,23 @@ local function handleNumberedEvent(event, func, ...)
 end
 
 ---Calls `func(...)` for a new event, or for the event that is being handled.
----The calls that it defers are made before `HandleEvent` returns, except in another event, in a round, or from
----`Wait` to `Run`.
+---Its deferrals run before this returns, unless the scheduler is waiting, running, or handling another event.
 local function handleEvent(func, ...)
 	handleNumberedEvent(currentEvent or getNextEvent(), func, ...)
 end
 
----As `HandleEvent`, but every call with the same key is for one event until the next run, also inside another event.
+---Calls with the same key handle the same event, until the next run ends.
 ---@param key string
 local function handleKeyedEvent(key, func, ...)
 	eventsByKey[key] = eventsByKey[key] or getNextEvent()
 	handleNumberedEvent(eventsByKey[key], func, ...)
 end
 
----Defers the calls of every event until `Run`.
 local function wait()
 	isWaiting = true
 end
 
----Makes every call deferred since `Wait`. While an event is handled, this waits until its handling ends.
+---Executes the deferrals made since `Wait`. Inside an event, that happens when the event ends.
 local function run()
 	isWaiting = false
 	if isIdle() then
@@ -274,12 +272,12 @@ local function defer(groupKey, func, a, b, c)
 	deferCall(nil, nil, groupKey, func, a, b, c)
 end
 
----As `Defer`, but calls `func(condition, b, c)` only when `tryActivate(condition, b, c)` returns true.
+---Calls `func(condition, b, c)` in the next round, if `tryActivate(condition, b, c)` returns true as the round starts.
 local function deferActivation(tryActivate, func, condition, b, c)
 	deferCall(tryActivate, nil, condition, func, condition, b, c)
 end
 
----As `DeferActivation`, for an occurrence that several events can report, such as a construction with several builders.
+---Defers an activation for an occurrence that several events share, such as a construction with several builders.
 ---@param occurrence table
 local function deferActivationForOccurrence(tryActivate, func, condition, occurrence)
 	deferCall(tryActivate, occurrence, condition, func, condition, occurrence)
@@ -290,7 +288,7 @@ local function tryActivationOncePerRound(condition, tryActivate)
 	return tryActivate(condition)
 end
 
----As `DeferActivation`, but tries each condition once in a round, so it reads the condition's net value.
+---Tries each condition once in a round, no matter how many times it is deferred.
 local function deferActivationOncePerRound(tryActivate, func, condition)
 	if not isDeferredOncePerRound[condition] then
 		isDeferredOncePerRound[condition] = true
@@ -299,8 +297,7 @@ local function deferActivationOncePerRound(tryActivate, func, condition)
 	end
 end
 
----Returns the event that deferred each call of the group key in the round, and the calls' occurrences.
----Both are empty unless the round is trying its activations.
+---Returns the events and occurrences of the group key's deferrals.
 ---@return integer[] events
 ---@return table<integer, table?> occurrences
 local function getRoundEvents(groupKey)
@@ -318,8 +315,7 @@ local function getRoundEvents(groupKey)
 	return callGroup.events, callGroup.occurrences
 end
 
----Returns the table with the name, which lasts while the round tries its activations.
----Returns nil at any other time.
+---Returns a table that lasts while a round tries its activations, and nil at any other time.
 ---@param name string
 ---@return table?
 local function getRoundCache(name)
@@ -328,7 +324,7 @@ local function getRoundCache(name)
 	end
 end
 
----Calls `func(argument)` before the first round, or immediately in a round or when calls are not being deferred.
+---Calls `func(argument)` before the first round, or immediately when the scheduler is idle or running.
 local function deferFirst(func, argument)
 	if isRunning or isIdle() then
 		func(argument)
@@ -337,7 +333,7 @@ local function deferFirst(func, argument)
 	firstCalls[#firstCalls + 1] = { func = func, argument = argument }
 end
 
----Calls `func(argument)` when no deferred call is left, and then makes the calls that it defers.
+---Calls `func(argument)` after the last round.
 local function deferLast(func, argument)
 	if isIdle() then
 		handleEvent(func, argument)
