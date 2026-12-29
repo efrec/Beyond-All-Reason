@@ -1,18 +1,10 @@
 ---
---- Defers the activations of triggers, which is deferred coupling, and runs them in rounds in a fixed order.
+--- Defers calls, such as the activations of triggers, and runs them in "rounds".
+--- What each round's calls defer then queues for the next round.
 ---
---- Calls are deferred while an event is handled, and from `Wait` to `Run`. Otherwise they are made
---- immediately. A round tries every activation deferred to it before it makes any call.
---- What a round's calls defer waits for the next round, which is an iterative cycle policy.
---- A round's calls with the same group key are made back to back. A group key is the condition of the trigger that runs,
---- or a name.
----
---- Every round runs its triggers before its other groups of calls.
---- The first round runs its groups in the order of their names, whatever order the events arrive in.
---- Later rounds run them in the order they were deferred, and the groups of one outer event in the order of their names.
----
---- An outermost `HandleEvent` handles one event, and a call deferred outside of one is for a separate event. Everything
---- that `HandleKeyedEvent` handles with the same key is one event. Each run starts the numbers of events from 1 again.
+--- A round tries every activation, then runs its triggers, then makes its other calls.
+--- The first round runs the triggers in the order of their names.
+--- Later rounds run them in the order they were deferred, or by name when one event deferred them.
 ---
 
 local MAX_CASCADE_ROUNDS = 100
