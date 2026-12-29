@@ -151,34 +151,31 @@ return {
   `context.IsUnitIncluded`. A condition that involves a second unit, such as a transport, gives
   that unit separate parameters, such as `transportDefName`. FIXME
 - A condition does not run actions, and reads only its parameters and thresholds, never
-  `condition.trigger`. `context.ActivateTrigger` requests an activation, and the triggers gadget
-  tests at the start of the next round whether the trigger's settings and `count` allow it. The
-  first round runs at the end of the frame, or immediately between frames while the mission pauses the
-  game. A condition that needs the outcome passes an `onTryActivate` callback. The callback runs before
-  the trigger's actions, and receives whether the activation succeeded. A condition requests an
-  activation for every callin that matches, even when several arrive for the same subject in one
-  frame, because any of them can be refused. `context.ActivateTriggerOncePerBuildee` then activates the
-  trigger for only one of them. A condition that stops work once its trigger is exhausted asks
-  `context.IsTriggerExhausted(condition)`.
-- A trigger and its prerequisite can activate in the same round, but only from different events, so
-  one kill is never both the first kill and the kill after it. A repeating trigger activates for as
-  many events as it can, but only once for each occurrence that several events report, and the
-  other events meet its prerequisites. Each unit that enters or leaves an
-  area is one event, however many triggers use the area. `UnitsEnteredArea` and `UnitsLeftArea` handlers
-  therefore receive one unit in each event. A metric depends on no single event, so its trigger meets a
-  prerequisite for every event. `prerequisites.lua` tests this. A metric in its range whose trigger
-  cannot activate yet is evaluated again in every round, so it activates in the same round as its
-  prerequisite.
-- A handler that can find several units in one callin, as a poll can, requests each activation with
-  `context.ActivateTriggerForUnit`, so one unit can meet a prerequisite for another. When one unit can
-  have several events in one poll, as when its progress passes two thresholds, the condition passes an
-  `eventKeySuffix` for each event. Conditions of one type that find the same event pass the same
-  suffix, and conditions of different types never share an event this way. The suffix for an area is
-  `AreaTracking.GetCurrentAreaKey`, which is the same for an area's name as for its shape.
-- An occurrence that several events or frames report, such as one unit's stay in an area, counts once
-  towards `count`. The condition passes the same table for it to `context.ActivateTriggerForUnit` each
-  time. The gadget ignores the occurrence once the trigger has activated in a round that tested it,
-  even if the trigger activated for another occurrence.
+  `condition.trigger`. `context.ActivateTrigger` defers an activation, and the next round tests
+  whether the trigger's settings and `count` allow it. The first round runs at the end of the frame,
+  or immediately while the mission pauses the game.
+- A condition that needs the outcome passes an `onTryActivate` callback, which receives whether the
+  trigger activated, and runs before the trigger's actions. A condition that stops work once its
+  trigger is exhausted asks `context.IsTriggerExhausted(condition)`.
+- A condition defers an activation for every callin that matches, because any of them can be
+  refused. `context.ActivateTriggerOncePerBuildee` activates the trigger at most once for each
+  buildee.
+- One event activates at most one trigger in a chain of unmet prerequisites, but different events
+  can activate the whole chain in one round. A repeating trigger activates for as many events as it
+  can, and the other events meet its prerequisites. Metrics are exempt, because they use a net value
+  instead of an event. `prerequisites.lua` tests this.
+- A metric in its range whose trigger cannot activate yet is evaluated again in every round, so it
+  can activate in the same round as its prerequisite.
+- `UnitsEnteredArea` and `UnitsLeftArea` handlers receive one unit in each event, and every trigger
+  on the area shares that event.
+- A handler that can find several units in one callin, as a poll can, calls
+  `context.ActivateTriggerForUnit` for each unit, so one unit can meet a prerequisite for another.
+- When one unit can have several events in one poll, as when its progress passes two thresholds, the
+  condition passes an `eventKeySuffix` for each event. Conditions of one type that find the same
+  event pass the same suffix. The suffix for an area is `AreaTracking.GetCurrentAreaKey`.
+- An occurrence that several events or frames share, such as one unit's stay in an area, counts once
+  towards `count`, and activates a trigger at most once. The condition passes the same table for it
+  to `context.ActivateTriggerForUnit` each time.
 - A unit that dies during the frame keeps its names until the frame ends, and a unit that an action
   destroys keeps them only until its callins return. A condition that looks up units by name, or that
   stores unit IDs from an earlier callin, skips a unit unless `Spring.GetUnitIsDead` returns false.
