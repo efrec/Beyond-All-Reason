@@ -120,7 +120,7 @@ describe("mission_api.scheduler", function()
 			assert.are.same({ "first", "second", "deferred by first" }, ran)
 		end)
 
-		it("runs a round in the order of the outermost events, and of the groups' names for one event", function()
+		it("runs a later round in the order of the outer events, and the groups of one event by name", function()
 			local ran = {}
 			local function deferForGroups(groupKeys)
 				for _, groupKey in ipairs(groupKeys) do
@@ -340,7 +340,7 @@ describe("mission_api.scheduler", function()
 			assert.are.equal(0, #logged)
 		end)
 
-		it("goes on after a later round that tries thousands of activations", function()
+		it("runs the next round after one that tries thousands of activations", function()
 			for _, isAccepted in ipairs({ true, false }) do
 				local attemptCount, hasRun = 0, false
 				local function tryActivate()
