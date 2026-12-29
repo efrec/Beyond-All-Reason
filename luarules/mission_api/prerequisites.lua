@@ -39,25 +39,25 @@ local function getUnmetPrerequisites(trigger)
 	return unmetPrerequisites
 end
 
-local function getRequiredTriggers(trigger)
-	local required = { trigger }
+local function getTriggersInGraph(trigger)
+	local triggersInGraph = { trigger }
 	local unmetPrerequisites = { [trigger] = getUnmetPrerequisites(trigger) }
-	for _, requiredTrigger in ipairs(required) do
-		for _, prerequisite in ipairs(unmetPrerequisites[requiredTrigger]) do
+	for _, graphTrigger in ipairs(triggersInGraph) do
+		for _, prerequisite in ipairs(unmetPrerequisites[graphTrigger]) do
 			if not unmetPrerequisites[prerequisite] then
 				unmetPrerequisites[prerequisite] = getUnmetPrerequisites(prerequisite)
-				required[#required + 1] = prerequisite
+				triggersInGraph[#triggersInGraph + 1] = prerequisite
 			end
 		end
 	end
-	return required, unmetPrerequisites
+	return triggersInGraph, unmetPrerequisites
 end
 
-local function getEvents(required)
+local function getEvents(triggersInGraph)
 	local events = {}
-	for _, requiredTrigger in ipairs(required) do
-		if not isMetric(requiredTrigger) then
-			local condition = requiredTrigger.condition
+	for _, graphTrigger in ipairs(triggersInGraph) do
+		if not isMetric(graphTrigger) then
+			local condition = graphTrigger.condition
 			local eventNumbers, occurrences = scheduler.GetRoundEvents(condition)
 			for index, eventNumber in ipairs(eventNumbers) do
 				local event = events[eventNumber]
@@ -65,7 +65,7 @@ local function getEvents(required)
 					event = { attempts = {} }
 					events[eventNumber] = event
 				end
-				local attempt = table.ensureTable(event.attempts, requiredTrigger)
+				local attempt = table.ensureTable(event.attempts, graphTrigger)
 				attempt.count = (attempt.count or 0) + 1
 				local occurrence = occurrences[index]
 				if occurrence then
@@ -78,10 +78,10 @@ local function getEvents(required)
 	return events
 end
 
-local function getAttemptsKey(event, required)
+local function getAttemptsKey(event, triggersInGraph)
 	local parts = {}
-	for index, requiredTrigger in ipairs(required) do
-		local attempt = event.attempts[requiredTrigger]
+	for index, graphTrigger in ipairs(triggersInGraph) do
+		local attempt = event.attempts[graphTrigger]
 		parts[index] = attempt and attempt.count .. (attempt.isRetried and "r" or "") or "0"
 	end
 	return table.concat(parts, ",")
@@ -98,15 +98,15 @@ local function getEventCountsByOccurrence(events)
 	return eventCounts
 end
 
-local function groupInterchangeableEvents(required)
-	local events = getEvents(required)
+local function groupInterchangeableEvents(triggersInGraph)
+	local events = getEvents(triggersInGraph)
 	local eventCountsByOccurrence = getEventCountsByOccurrence(events)
 
 	local eventGroups, unsharedGroups, groupsByOccurrence = {}, {}, {}
 	for _, event in pairs(events) do
 		local isShared = event.occurrence and eventCountsByOccurrence[event.occurrence] > 1
 		local groupsByAttempts = isShared and table.ensureTable(groupsByOccurrence, event.occurrence) or unsharedGroups
-		local attemptsKey = getAttemptsKey(event, required)
+		local attemptsKey = getAttemptsKey(event, triggersInGraph)
 		local eventGroup = groupsByAttempts[attemptsKey]
 		if not eventGroup then
 			eventGroup = { attempts = event.attempts, eventCount = 0, sharedOccurrence = isShared and event.occurrence }
@@ -153,15 +153,14 @@ local function couldPrerequisitesActivate(trigger, unmetPrerequisites, reachable
 	return true
 end
 
-local function getMatching(required, unmetPrerequisites)
-	local eventGroups, unmatchedEventCounts = groupInterchangeableEvents(required), {}
+local function getMatching(triggersInGraph, unmetPrerequisites)
+	local eventGroups, unmatchedEventCounts = groupInterchangeableEvents(triggersInGraph), {}
 	for index, eventGroup in ipairs(eventGroups) do
 		unmatchedEventCounts[index] = eventGroup.eventCount
 	end
 	local newOccurrenceCounts = {}
-	for _, requiredTrigger in ipairs(required) do
-		newOccurrenceCounts[requiredTrigger] =
-			getOccurrenceCount(requiredTrigger, eventGroups, unmatchedEventCounts, false)
+	for _, graphTrigger in ipairs(triggersInGraph) do
+		newOccurrenceCounts[graphTrigger] = getOccurrenceCount(graphTrigger, eventGroups, unmatchedEventCounts, false)
 	end
 
 	---@class EventMatching
@@ -295,11 +294,11 @@ local function getMaxRepeatingActivationCount(minActivationCount, trigger, match
 end
 
 local function getMaxActivationCount(trigger)
-	local required, unmetPrerequisites = getRequiredTriggers(trigger)
+	local triggersInGraph, unmetPrerequisites = getTriggersInGraph(trigger)
 	if not couldPrerequisitesActivate(trigger, unmetPrerequisites, {}) then
 		return 0
 	end
-	local matching = getMatching(required, unmetPrerequisites)
+	local matching = getMatching(triggersInGraph, unmetPrerequisites)
 	if isMetric(trigger) then
 		return canEventsMeetPrerequisites(trigger, matching) and 1 or 0
 	end
