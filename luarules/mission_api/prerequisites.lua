@@ -192,7 +192,7 @@ local function isCountReached(trigger, matching)
 	return condition.occurrenceCount - matchedOccurrenceCount >= condition.count
 end
 
-local function canEventsMeetPrerequisitesWithout(classIndex, trigger, matching)
+local function canOtherEventsMeetPrerequisites(classIndex, trigger, matching)
 	local unmatchedEventCounts = matching.unmatchedEventCounts
 	unmatchedEventCounts[classIndex] = unmatchedEventCounts[classIndex] - 1
 	local met = canEventsMeetPrerequisites(trigger, matching)
@@ -207,7 +207,7 @@ local function findActivatingClass(trigger, matching, activatedOccurrences)
 			attempt
 			and matching.unmatchedEventCounts[index] > 0
 			and not (activatedOccurrences and activatedOccurrences[class.sharedOccurrence])
-			and canEventsMeetPrerequisitesWithout(index, trigger, matching)
+			and canOtherEventsMeetPrerequisites(index, trigger, matching)
 		then
 			return index
 		end
