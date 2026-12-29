@@ -220,7 +220,7 @@ describe("mission_api.detection_levels", function()
 					sweep(onDetectionUpdate, { [UNIT_ID] = changedAllyTeams })
 				end
 				assert.are.equal(expected, reported)
-				DetectionLevels.ForgetDeadUnitLevels(UNIT_ID)
+				DetectionLevels.RemoveUnitLevels(UNIT_ID)
 			end
 
 			local radar, vision = { radar = true }, { vision = true }
@@ -231,7 +231,7 @@ describe("mission_api.detection_levels", function()
 			assertAllyTeam(3, FIRES_ON_UNDETECTED, vision, { [3] = INLOS, [4] = INRADAR }, { [3] = INRADAR })
 		end)
 
-		it("forgets a dead unit's levels, since a new unit can have the same ID", function()
+		it("removes a dead unit's levels, since a new unit can have the same ID", function()
 			local onDetected = DetectionLevels.NewDetectionUpdate(FIRES_ON_DETECTED, matchesAnything)
 			local reported
 			context.ActivateTriggerForUnit = function(_, _, allyTeamID)
@@ -243,7 +243,7 @@ describe("mission_api.detection_levels", function()
 			sweep(onDetected, { [101] = { [1] = true } })
 			sweep(onDetected, { [100] = { [1] = true } })
 			DetectionLevels.Clear(condition, 100)
-			DetectionLevels.ForgetDeadUnitLevels(100)
+			DetectionLevels.RemoveUnitLevels(100)
 
 			losStatusByAllyTeam[0] = INRADAR
 			sweep(onDetected, { [100] = { [0] = true, [1] = true } })

@@ -229,7 +229,7 @@ local function clear(condition, unitID)
 	end
 end
 
-local function forgetDeadUnitLevels(unitID)
+local function removeUnitLevels(unitID)
 	for _, levels in pairs(resolvedLevels) do
 		levels[unitID] = nil
 	end
@@ -244,5 +244,5 @@ return {
 	NewDetectionUpdate = newDetectionUpdate,
 	Update = update,
 	Clear = clear,
-	ForgetDeadUnitLevels = forgetDeadUnitLevels,
+	RemoveUnitLevels = removeUnitLevels,
 }

@@ -660,7 +660,7 @@ end
 local function onUnitDestroyed(unitID, unitDefID, unitTeam, attackerID, attackerDefID, attackerTeam, weaponDefID)
 	updateUnitDetection(unitID)
 	dispatchCallin("UnitDestroyed", unitID, unitDefID, unitTeam, attackerID, attackerDefID, attackerTeam, weaponDefID)
-	detectionLevels.ForgetDeadUnitLevels(unitID)
+	detectionLevels.RemoveUnitLevels(unitID)
 
 	local unitDefName = UnitDefs[unitDefID].name
 	local unitNames = trackedUnitNames[unitID] or {}

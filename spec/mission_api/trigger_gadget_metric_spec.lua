@@ -35,7 +35,7 @@ local function installMissionApi(currentStageID)
 			SeismicContacts = { UpdateInterval = 30 },
 			UnitQuery = { DoesUnitMatch = function() end },
 			AreaTracking = { TrackUnitsInArea = function() end },
-			DetectionLevels = { ForgetDeadUnitLevels = function() end },
+			DetectionLevels = { RemoveUnitLevels = function() end },
 			Scheduler = VFS.Include("luarules/mission_api/scheduler.lua"),
 			Variables = { VariableWritten = function() end },
 			CameraAreas = {
