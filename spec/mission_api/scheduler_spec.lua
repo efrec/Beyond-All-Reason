@@ -527,7 +527,37 @@ describe("mission_api.scheduler", function()
 			assert.are.same({ { "a", "b", "c" }, { "a", "b", "c" } }, received)
 		end)
 
-		it("read every event of a group in the round", function()
+		it("never keep an occurrence after the last round", function()
+			local occurrences = setmetatable({ {} }, { __mode = "v" })
+			scheduler.HandleEvent(function()
+				scheduler.DeferActivationForOccurrence(function() end, run, "trigger", occurrences[1])
+			end)
+			collectgarbage()
+			assert.is_nil(occurrences[1])
+		end)
+
+		it("run in the round that starts when RoundStarted's callback defers them", function()
+			local evaluated = {}
+			local function readEvents(groupKey)
+				evaluated[#evaluated + 1] = groupKey .. " with " .. #scheduler.GetRoundEvents("a") .. " of a"
+				return true
+			end
+			scheduler.RoundStarted(function()
+				scheduler.DeferActivation(readEvents, run, "a")
+			end)
+
+			scheduler.HandleEvent(scheduler.DeferActivation, readEvents, function()
+				scheduler.DeferActivation(readEvents, run, "c")
+			end, "b")
+
+			assert.are.same({ "a with 1 of a", "b with 1 of a", "c with 1 of a", "a with 1 of a" }, evaluated)
+		end)
+	end)
+
+	describe("While a round tries its activations,", function()
+		local function run() end
+
+		it("GetRoundEvents returns every event of the group key's deferrals", function()
 			local first, second = {}, {}
 			local roundEvents = {}
 			local function readEvents(groupKey)
@@ -548,7 +578,7 @@ describe("mission_api.scheduler", function()
 			assert.are.same({}, scheduler.GetRoundEvents(first))
 		end)
 
-		it("read the occurrence of each event that has one", function()
+		it("GetRoundEvents returns the occurrence of each event that has one", function()
 			local roundOccurrences
 			local function readOccurrences(groupKey)
 				local _, occurrences = scheduler.GetRoundEvents(groupKey)
@@ -563,16 +593,7 @@ describe("mission_api.scheduler", function()
 			assert.is_nil(roundOccurrences[1])
 		end)
 
-		it("never keep an occurrence after the last round", function()
-			local occurrences = setmetatable({ {} }, { __mode = "v" })
-			scheduler.HandleEvent(function()
-				scheduler.DeferActivationForOccurrence(function() end, run, "trigger", occurrences[1])
-			end)
-			collectgarbage()
-			assert.is_nil(occurrences[1])
-		end)
-
-		it("read one event for everything handled with the same key before a run", function()
+		it("GetRoundEvents returns one event for everything handled with the same key before a run", function()
 			local roundEvents
 			local function readEvents(groupKey)
 				roundEvents = scheduler.GetRoundEvents(groupKey)
@@ -596,24 +617,7 @@ describe("mission_api.scheduler", function()
 			end
 		end)
 
-		it("run in the round that starts when RoundStarted's callback defers them", function()
-			local evaluated = {}
-			local function readEvents(groupKey)
-				evaluated[#evaluated + 1] = groupKey .. " with " .. #scheduler.GetRoundEvents("a") .. " of a"
-				return true
-			end
-			scheduler.RoundStarted(function()
-				scheduler.DeferActivation(readEvents, run, "a")
-			end)
-
-			scheduler.HandleEvent(scheduler.DeferActivation, readEvents, function()
-				scheduler.DeferActivation(readEvents, run, "c")
-			end, "b")
-
-			assert.are.same({ "a with 1 of a", "b with 1 of a", "c with 1 of a", "a with 1 of a" }, evaluated)
-		end)
-
-		it("read a cache that lasts for the round", function()
+		it("GetRoundCache returns the same table for each activation, and a new one in the next round", function()
 			local cachedCounts = {}
 			local function read()
 				local roundCache = scheduler.GetRoundCache("counts")
