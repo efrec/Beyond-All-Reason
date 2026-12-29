@@ -134,19 +134,19 @@ local function getOccurrenceCount(trigger, eventGroups, eventCounts, isRetryCoun
 	return occurrenceCount
 end
 
-local function couldPrerequisitesActivate(trigger, unmetPrerequisites, reachable)
+local function couldPrerequisitesActivate(trigger, unmetPrerequisites, couldActivate)
 	for _, prerequisite in ipairs(unmetPrerequisites[trigger]) do
-		if reachable[prerequisite] == nil then
+		if couldActivate[prerequisite] == nil then
 			local condition = prerequisite.condition
 			-- Triggers that are prerequisites of each other never activate.
-			reachable[prerequisite] = false
-			reachable[prerequisite] = #scheduler.GetRoundEvents(condition) > 0
+			couldActivate[prerequisite] = false
+			couldActivate[prerequisite] = #scheduler.GetRoundEvents(condition) > 0
 				and isTriggerActiveInStage(prerequisite)
 				and (not isMetric(prerequisite) or isMetricSatisfied(condition, condition.lastValue))
 				and (not condition.count or condition.occurrenceCount >= condition.count)
-				and couldPrerequisitesActivate(prerequisite, unmetPrerequisites, reachable)
+				and couldPrerequisitesActivate(prerequisite, unmetPrerequisites, couldActivate)
 		end
-		if not reachable[prerequisite] then
+		if not couldActivate[prerequisite] then
 			return false
 		end
 	end
@@ -334,14 +334,14 @@ local function arePrerequisitesMet(trigger)
 	if havePrerequisitesActivated(trigger) then
 		return true
 	end
-	local maxRepeatCounts = scheduler.GetRoundCache("prerequisites")
-	if not maxRepeatCounts then
+	local roundRepeatLimits = scheduler.GetRoundCache("prerequisites")
+	if not roundRepeatLimits then
 		return false
 	end
-	if not maxRepeatCounts[trigger] then
-		maxRepeatCounts[trigger] = trigger.repeatCount + getMaxActivationCount(trigger)
+	if not roundRepeatLimits[trigger] then
+		roundRepeatLimits[trigger] = trigger.repeatCount + getMaxActivationCount(trigger)
 	end
-	return trigger.repeatCount < maxRepeatCounts[trigger]
+	return trigger.repeatCount < roundRepeatLimits[trigger]
 end
 
 return {
